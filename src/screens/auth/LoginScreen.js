@@ -138,7 +138,7 @@ const LoginScreen = () => {
 
               <TextInput
                 style={styles.input}
-                placeholder="Enter username or email"
+                placeholder="Enter UserId or email"
                 placeholderTextColor="#94A3B8"
                 value={username}
                 onChangeText={setUsername}
