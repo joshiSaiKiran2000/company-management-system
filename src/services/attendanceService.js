@@ -145,13 +145,16 @@ export const getEmployeeAttendance = async (
 
 // ==================================================
 // GET COMPANY ATTENDANCE BY DATE
+// SEARCH + FILTER + PAGINATION
 // ==================================================
 
 export const getCompanyAttendance = async (
   companyId,
   date = getAttendanceDate(),
   page = 1,
-  pageSize = 50
+  pageSize = 50,
+  search = '',
+  attendanceStatus = 'all'
 ) => {
   if (!companyId) {
     throw new Error('Company ID is required');
@@ -167,10 +170,37 @@ export const getCompanyAttendance = async (
     throw new Error('Invalid pagination values');
   }
 
+  const allowedStatuses = [
+    'all',
+    'checked_in',
+    'completed',
+    'not_checked_in',
+  ];
+
+  if (!allowedStatuses.includes(attendanceStatus)) {
+    throw new Error('Invalid attendance status');
+  }
+
+  if (
+    typeof date !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date)
+  ) {
+    throw new Error('Invalid attendance date');
+  }
+
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  const { data, error, count } = await supabase
+  // Use an inner join when an attendance record
+  // must exist for the selected filter.
+
+  const attendanceRelation =
+    attendanceStatus === 'checked_in' ||
+    attendanceStatus === 'completed'
+      ? 'attendance!inner'
+      : 'attendance';
+
+  let query = supabase
     .from('employees')
     .select(`
       id,
@@ -179,17 +209,82 @@ export const getCompanyAttendance = async (
       employee_code,
       designation,
       status,
-      attendance (
+      ${attendanceRelation} (
         id,
         attendance_date,
         check_in,
         check_out
       )
-    `, { count: 'exact' })
+    `, {
+      count: 'exact',
+    })
     .eq('company_id', companyId)
-    .eq('attendance.attendance_date', date)
-    .order('employee_name', { ascending: true })
-    .order('id', { ascending: true })
+    .eq('attendance.attendance_date', date);
+
+
+  // --------------------------------------------------
+  // SEARCH BY EMPLOYEE NAME OR EMPLOYEE CODE
+  // --------------------------------------------------
+
+  const searchTerm = String(search || '')
+    .trim()
+    .slice(0, 100);
+
+  if (searchTerm) {
+    const escapedSearch = searchTerm
+      .replace(/\\/g, '\\\\')
+      .replace(/[%_]/g, '\\$&');
+
+    const pattern = `%${escapedSearch}%`;
+
+    const quotedPattern = `"${pattern
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"')}"`;
+
+    query = query.or(
+      `employee_name.ilike.${quotedPattern},employee_code.ilike.${quotedPattern}`
+    );
+  }
+
+
+  // --------------------------------------------------
+  // ATTENDANCE STATUS FILTER
+  // --------------------------------------------------
+
+  if (attendanceStatus === 'checked_in') {
+    query = query.is(
+      'attendance.check_out',
+      null
+    );
+  }
+
+  if (attendanceStatus === 'completed') {
+    query = query.not(
+      'attendance.check_out',
+      'is',
+      null
+    );
+  }
+
+  if (attendanceStatus === 'not_checked_in') {
+    query = query.is(
+      'attendance',
+      null
+    );
+  }
+
+
+  // --------------------------------------------------
+  // SORTING AND PAGINATION
+  // --------------------------------------------------
+
+  const { data, error, count } = await query
+    .order('employee_name', {
+      ascending: true,
+    })
+    .order('id', {
+      ascending: true,
+    })
     .range(from, to);
 
   if (error) {
@@ -198,15 +293,61 @@ export const getCompanyAttendance = async (
     );
   }
 
+  const employees = (data || []).map(employee => ({
+    ...employee,
+    attendance: employee.attendance?.[0] || null,
+  }));
+
+  const total = count || 0;
+
   return {
-    employees: (data || []).map(employee => ({
-      ...employee,
-      attendance: employee.attendance?.[0] || null,
-    })),
-    total: count || 0,
+    employees,
+    total,
     page,
     pageSize,
+    totalPages: Math.ceil(total / pageSize),
+    hasMore: page * pageSize < total,
   };
+};
+
+
+// ==================================================
+// GET EMPLOYEE DETAILS FOR ATTENDANCE SCREEN
+// ==================================================
+
+export const getAttendanceEmployeeDetails = async (
+  employeeId,
+  companyId
+) => {
+  if (!employeeId) {
+    throw new Error('Employee ID is required');
+  }
+
+  if (!companyId) {
+    throw new Error('Company ID is required');
+  }
+
+  const { data, error } = await supabase
+    .from('employees')
+    .select(`
+      id,
+      company_id,
+      employee_name,
+      employee_code,
+      designation,
+      status
+    `)
+    .eq('id', employeeId)
+    .eq('company_id', companyId)
+    .single();
+
+  if (error) {
+    throw new Error(
+      error.message || 'Unable to fetch employee details'
+    );
+  }
+
+  return data;
 };
 
 
