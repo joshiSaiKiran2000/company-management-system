@@ -232,15 +232,24 @@ const AddCompanyScreen = ({ navigation }) => {
                 secondary_color: form.secondaryColor.toUpperCase(),
             };
 
-            // Secure company creation API will be
-            // integrated in the next step.
-            //
-            // companyData contains the registration data.
-            // logo contains the selected image.
+            const company = await createCompany(companyData, logo);
+
+            setForm(INITIAL_FORM);
+            setLogo(null);
+            setErrors({});
+            setShowPassword(false);
+            setShowConfirmPassword(false);
 
             Alert.alert(
-                'Form Validated',
-                'Company details are valid. Company creation API is not connected yet.',
+                'Success',
+                `Company created successfully.\n\nCompany ID: ${company.company_code}`,
+                [
+                    {
+                        text: 'OK',
+                        onPress: () => navigation.goBack(),
+                    },
+                ],
+                { cancelable: false },
             );
         } catch (error) {
             Alert.alert(
