@@ -12,8 +12,11 @@ import {
   ScrollView,
 } from 'react-native';
 
+
 import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import supabase from '../../config/supabase';
+import { Alert, ActivityIndicator } from 'react-native';
 const LoginScreen = () => {
   const [selectedRole, setSelectedRole] = useState('employee');
   const [username, setUsername] = useState('');
