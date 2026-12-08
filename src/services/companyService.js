@@ -451,3 +451,46 @@ export const updateCompany = async (
     warning,
   };
 };
+
+
+// ==================================================
+// GET COMPANY STATISTICS
+// ==================================================
+
+export const getCompanyStats = async () => {
+  const [activeResult, inactiveResult] =
+    await Promise.all([
+      supabase
+        .from('companies')
+        .select('id', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('status', 'active'),
+
+      supabase
+        .from('companies')
+        .select('id', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('status', 'inactive'),
+    ]);
+
+  if (activeResult.error) {
+    throw new Error(activeResult.error.message);
+  }
+
+  if (inactiveResult.error) {
+    throw new Error(inactiveResult.error.message);
+  }
+
+  const activeCompanies = activeResult.count ?? 0;
+  const inactiveCompanies = inactiveResult.count ?? 0;
+
+  return {
+    totalCompanies: activeCompanies + inactiveCompanies,
+    activeCompanies,
+    inactiveCompanies,
+  };
+};
