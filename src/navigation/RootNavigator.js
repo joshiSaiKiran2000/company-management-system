@@ -10,9 +10,9 @@ import {
   Alert,
 } from 'react-native';
 
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
 
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
 import Icon from 'react-native-vector-icons/Feather';
 
@@ -22,7 +22,8 @@ import AdminNavigator from './admin/AdminNavigator';
 
 import CompanyNavigator from './company/CompanyNavigator';
 
-import { useAuth } from '../context/AuthContext';
+import EmployeeNavigator from './employee/EmployeeNavigator';
+import {useAuth} from '../context/AuthContext';
 
 // ==================================================
 // ROOT STACK
@@ -127,8 +128,7 @@ const SessionErrorScreen = () => {
           ]}
           activeOpacity={0.8}
           onPress={restoreSession}
-          disabled={logoutLoading}
-        >
+          disabled={logoutLoading}>
           <Icon
             name="refresh-cw"
             size={18}
@@ -147,8 +147,7 @@ const SessionErrorScreen = () => {
           ]}
           activeOpacity={0.8}
           onPress={handleLogout}
-          disabled={logoutLoading}
-        >
+          disabled={logoutLoading}>
           {logoutLoading ? (
             <ActivityIndicator
               size="small"
@@ -166,84 +165,6 @@ const SessionErrorScreen = () => {
             {logoutLoading
               ? 'Please wait...'
               : 'Return to Login'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
-  );
-};
-
-// ==================================================
-// EMPLOYEE MODULE PLACEHOLDER
-// ==================================================
-
-const EmployeePendingScreen = () => {
-  const {
-    employee,
-    logout,
-    logoutLoading,
-  } = useAuth();
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      Alert.alert(
-        'Logout Failed',
-        error?.message || 'Unable to logout',
-      );
-    }
-  };
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor="#F8FAFC"
-      />
-
-      <View style={styles.centerContent}>
-        <View style={styles.logoContainer}>
-          <Icon
-            name="user"
-            size={36}
-            color="#2563EB"
-          />
-        </View>
-
-        <Text style={styles.title}>
-          Welcome, {employee?.employee_name || 'Employee'}
-        </Text>
-
-        <Text style={styles.subtitle}>
-          The employee workspace is currently under
-          development.
-        </Text>
-
-        <TouchableOpacity
-          style={[
-            styles.primaryButton,
-            logoutLoading && styles.disabledButton,
-          ]}
-          activeOpacity={0.8}
-          onPress={handleLogout}
-          disabled={logoutLoading}
-        >
-          {logoutLoading ? (
-            <ActivityIndicator
-              size="small"
-              color="#FFFFFF"
-            />
-          ) : (
-            <Icon
-              name="log-out"
-              size={18}
-              color="#FFFFFF"
-            />
-          )}
-
-          <Text style={styles.primaryButtonText}>
-            {logoutLoading ? 'Logging out...' : 'Logout'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -293,8 +214,7 @@ const RootNavigator = () => {
         contentStyle: {
           backgroundColor: '#F8FAFC',
         },
-      }}
-    >
+      }}>
       {!isAuthenticated ? (
         // ============================================
         // NOT AUTHENTICATED
@@ -329,9 +249,13 @@ const RootNavigator = () => {
 
         <Stack.Screen
           name="Employee"
-          component={EmployeePendingScreen}
+          component={EmployeeNavigator}
         />
       ) : (
+        // ============================================
+        // FALLBACK
+        // ============================================
+
         <Stack.Screen
           name="Login"
           component={LoginScreen}
