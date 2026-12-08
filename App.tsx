@@ -1,40 +1,17 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { StatusBar, StyleSheet, useColorScheme, View,Text } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-// import LoginScreen 
-import LoginScreen from './src/screens/auth/LoginScreen';
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+import RootNavigator from './src/navigation/RootNavigator';
 
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
-
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
-  return (
-    <LoginScreen/>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
+const App = () => {
+    return (
+        <SafeAreaProvider>
+            <NavigationContainer>
+                <RootNavigator />
+            </NavigationContainer>
+        </SafeAreaProvider>
+    );
+};
 
 export default App;

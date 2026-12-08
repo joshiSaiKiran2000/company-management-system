@@ -17,7 +17,9 @@ import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { Alert, ActivityIndicator } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 const LoginScreen = () => {
+  const navigation = useNavigation();
   const [selectedRole, setSelectedRole] = useState('employee');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -96,7 +98,21 @@ const LoginScreen = () => {
 
       // Admin login
       if (profile.role === 'admin') {
-        Alert.alert('Success', 'Admin login successful');
+        setPassword('');
+
+        navigation.reset({
+          index: 0,
+          routes: [
+            {
+              name: 'Admin',
+              params: {
+                screen: 'Dashboard',
+              },
+            },
+          ],
+        });
+
+        return;
       }
 
       // Company login
