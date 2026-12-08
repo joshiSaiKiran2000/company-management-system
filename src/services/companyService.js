@@ -494,3 +494,35 @@ export const getCompanyStats = async () => {
     inactiveCompanies,
   };
 };
+
+
+// ==================================================
+// GET LOGGED-IN COMPANY
+// ==================================================
+
+export const getCurrentCompany = async () => {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw new Error(authError.message);
+  }
+
+  if (!user) {
+    throw new Error('User is not authenticated');
+  }
+
+  const { data, error } = await supabase
+    .from('companies')
+    .select('*')
+    .eq('user_id', user.id)
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+};

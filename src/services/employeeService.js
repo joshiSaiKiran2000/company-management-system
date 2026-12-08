@@ -182,3 +182,47 @@ export const updateEmployee = async (
 
   return data;
 };
+
+
+// ==================================================
+// GET EMPLOYEE STATISTICS
+// ==================================================
+
+export const getEmployeeStats = async () => {
+  const [activeResult, inactiveResult] =
+    await Promise.all([
+      supabase
+        .from('employees')
+        .select('id', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('status', 'active'),
+
+      supabase
+        .from('employees')
+        .select('id', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('status', 'inactive'),
+    ]);
+
+  if (activeResult.error) {
+    throw new Error(activeResult.error.message);
+  }
+
+  if (inactiveResult.error) {
+    throw new Error(inactiveResult.error.message);
+  }
+
+  const activeEmployees = activeResult.count ?? 0;
+
+  const inactiveEmployees = inactiveResult.count ?? 0;
+
+  return {
+    totalEmployees: activeEmployees + inactiveEmployees,
+    activeEmployees,
+    inactiveEmployees,
+  };
+};
