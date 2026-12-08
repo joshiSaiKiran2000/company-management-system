@@ -137,3 +137,28 @@ export const createCompany = async (companyData, logo = null) => {
   // Return newly created company
   return data.data;
 };
+
+
+
+
+// ==================================================
+// GET COMPANY BY ID
+// ==================================================
+
+export const getCompanyById = async (companyId) => {
+    if (!companyId) {
+        throw new Error('Company ID is required');
+    }
+
+    const { data, error } = await supabase
+        .from('companies')
+        .select('*')
+        .eq('id', companyId)
+        .single();
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    return data;
+};
