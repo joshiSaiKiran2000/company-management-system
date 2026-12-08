@@ -501,6 +501,12 @@
       "verify_jwt": false,
       "import_map": "./functions/create-company/deno.json",
       "entrypoint": "./functions/create-company/index.ts"
+    },
+    "create-employee": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/create-employee/deno.json",
+      "entrypoint": "./functions/create-employee/index.ts"
     }
   }
 }
