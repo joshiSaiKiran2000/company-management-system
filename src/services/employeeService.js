@@ -226,3 +226,51 @@ export const getEmployeeStats = async () => {
     inactiveEmployees,
   };
 };
+
+
+
+// ==================================================
+// DELETE EMPLOYEE
+// ==================================================
+
+export const deleteEmployee = async employeeId => {
+  if (!employeeId) {
+    throw new Error('Employee ID is required');
+  }
+
+  const { data, error } = await supabase.functions.invoke(
+    'delete-employee',
+    {
+      method: 'POST',
+      body: {
+        employee_id: employeeId,
+      },
+    },
+  );
+
+  if (error) {
+    let errorMessage =
+      error.message || 'Unable to delete employee';
+
+    if (error.context?.json) {
+      try {
+        const response = await error.context.json();
+
+        errorMessage =
+          response?.message || errorMessage;
+      } catch {
+        // Use original error message
+      }
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  if (!data?.success) {
+    throw new Error(
+      data?.message || 'Unable to delete employee',
+    );
+  }
+
+  return data.data;
+};
