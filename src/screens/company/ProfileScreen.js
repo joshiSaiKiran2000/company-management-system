@@ -1,8 +1,4 @@
-
-import React, {
-  useState,
-  useCallback,
-} from 'react';
+import React, { useState, useCallback } from 'react';
 
 import {
   View,
@@ -23,10 +19,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFocusEffect } from '@react-navigation/native';
 
-import {
-  getCompanyProfile,
-  logoutCompany,
-} from '../../services/companyService';
+import { getCompanyProfile } from '../../services/companyService';
+
+import { useAuth } from '../../context/AuthContext';
 
 // ==================================================
 // DEFAULT COMPANY COLORS
@@ -75,14 +70,26 @@ const getContrastColor = hex => {
 // COMPANY PROFILE SCREEN
 // ==================================================
 
-const ProfileScreen = ({ navigation }) => {
+const ProfileScreen = () => {
+
+  // ==================================================
+  // AUTH CONTEXT
+  // ==================================================
+
+  const {
+    logout,
+    logoutLoading: loggingOut,
+  } = useAuth();
+
+  // ==================================================
+  // LOCAL STATE
+  // ==================================================
+
   const [company, setCompany] = useState(null);
 
   const [loading, setLoading] = useState(true);
 
   const [refreshing, setRefreshing] = useState(false);
-
-  const [loggingOut, setLoggingOut] = useState(false);
 
   const [imageError, setImageError] = useState(false);
 
@@ -123,10 +130,12 @@ const ProfileScreen = ({ navigation }) => {
       setCompany(data);
 
       setImageError(false);
+
     } catch (error) {
       setError(
-        error.message || 'Unable to load company profile',
+        error?.message || 'Unable to load company profile',
       );
+
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -219,29 +228,17 @@ const ProfileScreen = ({ navigation }) => {
   const performLogout = async () => {
     if (loggingOut) return;
 
-    setLoggingOut(true);
-
     try {
-      await logoutCompany();
+      await logout();
 
-      const rootNavigation =
-        navigation.getParent() || navigation;
+      // AuthContext clears the stored session.
+      // RootNavigator automatically displays LoginScreen.
 
-      rootNavigation.reset({
-        index: 0,
-        routes: [
-          {
-            name: 'Login',
-          },
-        ],
-      });
     } catch (error) {
       Alert.alert(
         'Logout Failed',
-        error.message || 'Unable to logout',
+        error?.message || 'Unable to logout',
       );
-    } finally {
-      setLoggingOut(false);
     }
   };
 
@@ -281,15 +278,20 @@ const ProfileScreen = ({ navigation }) => {
       style={styles.container}
       edges={['top', 'left', 'right']}
     >
+
       <StatusBar
         barStyle="dark-content"
         backgroundColor="#F8FAFC"
       />
 
+      {/* ============================================ */}
       {/* HEADER */}
+      {/* ============================================ */}
 
       <View style={styles.header}>
+
         <View style={styles.headerContent}>
+
           <Text style={styles.headerTitle}>
             Profile
           </Text>
@@ -297,34 +299,47 @@ const ProfileScreen = ({ navigation }) => {
           <Text style={styles.headerSubtitle}>
             Manage your company account
           </Text>
+
         </View>
 
         <TouchableOpacity
-          style={styles.headerLogoutButton}
+          style={[
+            styles.headerLogoutButton,
+            loggingOut && styles.disabledButton,
+          ]}
           onPress={handleLogout}
           disabled={loggingOut}
           activeOpacity={0.7}
           accessibilityLabel="Logout"
         >
           {loggingOut ? (
+
             <ActivityIndicator
               size="small"
               color="#DC2626"
             />
+
           ) : (
+
             <Icon
               name="log-out"
               size={21}
               color="#DC2626"
             />
+
           )}
         </TouchableOpacity>
+
       </View>
 
+      {/* ============================================ */}
       {/* LOADING STATE */}
+      {/* ============================================ */}
 
       {loading ? (
+
         <View style={styles.centerContainer}>
+
           <ActivityIndicator
             size="large"
             color={primaryColor}
@@ -333,11 +348,17 @@ const ProfileScreen = ({ navigation }) => {
           <Text style={styles.loadingText}>
             Loading company profile...
           </Text>
+
         </View>
+
       ) : error || !company ? (
-        // ERROR STATE
+
+        /* ========================================== */
+        /* ERROR STATE */
+        /* ========================================== */
 
         <View style={styles.centerContainer}>
+
           <View style={styles.errorIcon}>
             <Icon
               name="alert-circle"
@@ -358,6 +379,7 @@ const ProfileScreen = ({ navigation }) => {
             style={[
               styles.retryButton,
               { backgroundColor: primaryColor },
+              loggingOut && styles.disabledButton,
             ]}
             onPress={() => {
               setLoading(true);
@@ -365,6 +387,7 @@ const ProfileScreen = ({ navigation }) => {
             }}
             disabled={loggingOut}
           >
+
             <Icon
               name="refresh-cw"
               size={17}
@@ -379,9 +402,13 @@ const ProfileScreen = ({ navigation }) => {
             >
               Try Again
             </Text>
+
           </TouchableOpacity>
+
         </View>
+
       ) : (
+
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
@@ -391,10 +418,14 @@ const ProfileScreen = ({ navigation }) => {
               onRefresh={handleRefresh}
               colors={[primaryColor]}
               tintColor={primaryColor}
+              enabled={!loggingOut}
             />
           }
         >
+
+          {/* ======================================== */}
           {/* COMPANY PROFILE CARD */}
+          {/* ======================================== */}
 
           <View
             style={[
@@ -402,8 +433,11 @@ const ProfileScreen = ({ navigation }) => {
               { backgroundColor: secondaryColor },
             ]}
           >
+
             <View style={styles.companyLogo}>
+
               {company.logo_url && !imageError ? (
+
                 <Image
                   source={{
                     uri: company.logo_url,
@@ -412,7 +446,9 @@ const ProfileScreen = ({ navigation }) => {
                   resizeMode="contain"
                   onError={() => setImageError(true)}
                 />
+
               ) : (
+
                 <Text
                   style={[
                     styles.companyInitials,
@@ -421,7 +457,9 @@ const ProfileScreen = ({ navigation }) => {
                 >
                   {getInitials(company.company_name)}
                 </Text>
+
               )}
+
             </View>
 
             <Text
@@ -443,6 +481,7 @@ const ProfileScreen = ({ navigation }) => {
             </Text>
 
             <View style={styles.roleContainer}>
+
               <Icon
                 name="shield"
                 size={15}
@@ -457,6 +496,7 @@ const ProfileScreen = ({ navigation }) => {
               >
                 Company Admin
               </Text>
+
             </View>
 
             <View
@@ -467,6 +507,7 @@ const ProfileScreen = ({ navigation }) => {
                   : styles.inactiveBadge,
               ]}
             >
+
               <View
                 style={[
                   styles.statusDot,
@@ -490,12 +531,17 @@ const ProfileScreen = ({ navigation }) => {
               >
                 {isActive ? 'Active' : 'Inactive'}
               </Text>
+
             </View>
+
           </View>
 
+          {/* ======================================== */}
           {/* COMPANY INFORMATION */}
+          {/* ======================================== */}
 
           <View style={styles.section}>
+
             <SectionHeader
               icon="briefcase"
               title="Company Information"
@@ -534,11 +580,15 @@ const ProfileScreen = ({ navigation }) => {
               value={formatDate(company.created_at)}
               last
             />
+
           </View>
 
+          {/* ======================================== */}
           {/* COMPANY BRANDING */}
+          {/* ======================================== */}
 
           <View style={styles.section}>
+
             <SectionHeader
               icon="droplet"
               title="Company Branding"
@@ -548,6 +598,7 @@ const ProfileScreen = ({ navigation }) => {
             />
 
             <View style={styles.colorsRow}>
+
               <ColorCard
                 title="Primary Color"
                 color={primaryColor}
@@ -559,15 +610,19 @@ const ProfileScreen = ({ navigation }) => {
                 title="Secondary Color"
                 color={secondaryColor}
               />
+
             </View>
 
+            {/* ====================================== */}
             {/* THEME PREVIEW */}
+            {/* ====================================== */}
 
             <Text style={styles.previewTitle}>
               Theme Preview
             </Text>
 
             <View style={styles.themePreview}>
+
               <View
                 style={[
                   styles.previewHeader,
@@ -576,6 +631,7 @@ const ProfileScreen = ({ navigation }) => {
                   },
                 ]}
               >
+
                 <Icon
                   name="briefcase"
                   size={18}
@@ -591,9 +647,11 @@ const ProfileScreen = ({ navigation }) => {
                 >
                   {company.company_name}
                 </Text>
+
               </View>
 
               <View style={styles.previewBody}>
+
                 <Text style={styles.previewBodyText}>
                   Your company workspace
                 </Text>
@@ -606,6 +664,7 @@ const ProfileScreen = ({ navigation }) => {
                     },
                   ]}
                 >
+
                   <Text
                     style={[
                       styles.previewButtonText,
@@ -614,14 +673,21 @@ const ProfileScreen = ({ navigation }) => {
                   >
                     Primary Button
                   </Text>
+
                 </View>
+
               </View>
+
             </View>
+
           </View>
 
+          {/* ======================================== */}
           {/* ACCOUNT INFORMATION */}
+          {/* ======================================== */}
 
           <View style={styles.section}>
+
             <SectionHeader
               icon="shield"
               title="Account Information"
@@ -659,25 +725,32 @@ const ProfileScreen = ({ navigation }) => {
               )}
               last
             />
+
           </View>
 
+          {/* ======================================== */}
           {/* PROFILE MANAGEMENT INFORMATION */}
+          {/* ======================================== */}
 
           <View style={styles.infoCard}>
+
             <View
               style={[
                 styles.infoIcon,
                 { backgroundColor: primaryColor },
               ]}
             >
+
               <Icon
                 name="info"
                 size={21}
                 color={primaryTextColor}
               />
+
             </View>
 
             <View style={styles.infoContent}>
+
               <Text style={styles.infoTitle}>
                 Profile Management
               </Text>
@@ -687,10 +760,14 @@ const ProfileScreen = ({ navigation }) => {
                 managed by the Super Admin. Contact your
                 administrator to update company details.
               </Text>
+
             </View>
+
           </View>
 
+          {/* ======================================== */}
           {/* LOGOUT BUTTON */}
+          {/* ======================================== */}
 
           <TouchableOpacity
             style={[
@@ -701,8 +778,11 @@ const ProfileScreen = ({ navigation }) => {
             disabled={loggingOut}
             activeOpacity={0.8}
           >
+
             {loggingOut ? (
+
               <>
+
                 <ActivityIndicator
                   size="small"
                   color="#DC2626"
@@ -711,9 +791,13 @@ const ProfileScreen = ({ navigation }) => {
                 <Text style={styles.logoutButtonText}>
                   Logging Out...
                 </Text>
+
               </>
+
             ) : (
+
               <>
+
                 <Icon
                   name="log-out"
                   size={21}
@@ -723,15 +807,21 @@ const ProfileScreen = ({ navigation }) => {
                 <Text style={styles.logoutButtonText}>
                   Logout
                 </Text>
+
               </>
+
             )}
+
           </TouchableOpacity>
 
           <Text style={styles.logoutHint}>
             Securely sign out of your company account.
           </Text>
+
         </ScrollView>
+
       )}
+
     </SafeAreaView>
   );
 };
@@ -748,20 +838,24 @@ const SectionHeader = ({
   primaryTextColor,
 }) => (
   <View style={styles.sectionHeader}>
+
     <View
       style={[
         styles.sectionIcon,
         { backgroundColor: primaryColor },
       ]}
     >
+
       <Icon
         name={icon}
         size={20}
         color={primaryTextColor}
       />
+
     </View>
 
     <View style={styles.sectionHeaderContent}>
+
       <Text style={styles.sectionTitle}>
         {title}
       </Text>
@@ -769,7 +863,9 @@ const SectionHeader = ({
       <Text style={styles.sectionSubtitle}>
         {subtitle}
       </Text>
+
     </View>
+
   </View>
 );
 
@@ -790,15 +886,19 @@ const DetailRow = ({
       !last && styles.detailRowBorder,
     ]}
   >
+
     <View style={styles.detailIcon}>
+
       <Icon
         name={icon}
         size={18}
         color="#64748B"
       />
+
     </View>
 
     <View style={styles.detailContent}>
+
       <Text style={styles.detailLabel}>
         {label}
       </Text>
@@ -812,7 +912,9 @@ const DetailRow = ({
       >
         {value || 'Not available'}
       </Text>
+
     </View>
+
   </View>
 );
 
@@ -822,6 +924,7 @@ const DetailRow = ({
 
 const ColorCard = ({ title, color }) => (
   <View style={styles.colorCard}>
+
     <View
       style={[
         styles.colorSwatch,
@@ -839,6 +942,7 @@ const ColorCard = ({ title, color }) => (
     >
       {color.toUpperCase()}
     </Text>
+
   </View>
 );
 
@@ -847,10 +951,19 @@ const ColorCard = ({ title, color }) => (
 // ==================================================
 
 const styles = StyleSheet.create({
+
+  // ==================================================
+  // CONTAINER
+  // ==================================================
+
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
+
+  // ==================================================
+  // HEADER
+  // ==================================================
 
   header: {
     flexDirection: 'row',
@@ -892,6 +1005,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 30,
   },
+
+  // ==================================================
+  // COMPANY PROFILE CARD
+  // ==================================================
 
   profileCard: {
     borderRadius: 20,
@@ -945,6 +1062,10 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
 
+  // ==================================================
+  // STATUS BADGE
+  // ==================================================
+
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -973,6 +1094,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+
+  // ==================================================
+  // SECTION CARDS
+  // ==================================================
 
   section: {
     backgroundColor: '#FFFFFF',
@@ -1018,6 +1143,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
+  // ==================================================
+  // DETAIL ROWS
+  // ==================================================
+
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1054,6 +1183,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 21,
   },
+
+  // ==================================================
+  // COMPANY BRANDING
+  // ==================================================
 
   colorsRow: {
     flexDirection: 'row',
@@ -1093,6 +1226,10 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 6,
   },
+
+  // ==================================================
+  // THEME PREVIEW
+  // ==================================================
 
   previewTitle: {
     fontSize: 13,
@@ -1143,6 +1280,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
+  // ==================================================
+  // PROFILE MANAGEMENT INFORMATION
+  // ==================================================
+
   infoCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1180,6 +1321,10 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
+  // ==================================================
+  // LOGOUT BUTTON
+  // ==================================================
+
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1208,6 +1353,10 @@ const styles = StyleSheet.create({
   disabledButton: {
     opacity: 0.6,
   },
+
+  // ==================================================
+  // LOADING AND ERROR STATES
+  // ==================================================
 
   centerContainer: {
     flex: 1,
@@ -1261,6 +1410,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 8,
   },
+
 });
 
 export default ProfileScreen;

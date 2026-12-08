@@ -2,6 +2,7 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 
 const SUPABASE_URL = 'https://fppciehfaqgpcbxtctqh.supabase.co';
 
@@ -19,3 +20,16 @@ export const supabase = createClient(
     },
   }
 );
+
+
+// ==================================================
+// AUTH SESSION LIFECYCLE
+// ==================================================
+
+AppState.addEventListener('change', state => {
+  if (state === 'active') {
+    supabase.auth.startAutoRefresh();
+  } else {
+    supabase.auth.stopAutoRefresh();
+  }
+});

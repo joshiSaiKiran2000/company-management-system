@@ -1,4 +1,3 @@
-
 import React, { useState, useCallback } from 'react';
 
 import {
@@ -19,20 +18,35 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFocusEffect } from '@react-navigation/native';
 
-import {
-  getAdminProfile,
-  logoutAdmin,
-} from '../../services/adminService';
+import { getAdminProfile } from '../../services/adminService';
+
+import { useAuth } from '../../context/AuthContext';
 
 // ==================================================
 // ADMIN PROFILE SCREEN
 // ==================================================
 
-const ProfileScreen = ({ navigation }) => {
+const ProfileScreen = () => {
+
+  // ==================================================
+  // AUTH CONTEXT
+  // ==================================================
+
+  const {
+    logout,
+    logoutLoading: loggingOut,
+  } = useAuth();
+
+  // ==================================================
+  // LOCAL STATE
+  // ==================================================
+
   const [profile, setProfile] = useState(null);
+
   const [loading, setLoading] = useState(true);
+
   const [refreshing, setRefreshing] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+
   const [error, setError] = useState('');
 
   // ==================================================
@@ -46,17 +60,22 @@ const ProfileScreen = ({ navigation }) => {
       const data = await getAdminProfile();
 
       setProfile(data);
+
     } catch (error) {
       setError(
-        error.message || 'Unable to load admin profile',
+        error?.message || 'Unable to load admin profile',
       );
+
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  // Refresh profile whenever screen gains focus
+  // ==================================================
+  // REFRESH PROFILE ON SCREEN FOCUS
+  // ==================================================
+
   useFocusEffect(
     useCallback(() => {
       fetchAdminProfile();
@@ -73,6 +92,7 @@ const ProfileScreen = ({ navigation }) => {
     }
 
     setRefreshing(true);
+
     fetchAdminProfile();
   };
 
@@ -107,31 +127,17 @@ const ProfileScreen = ({ navigation }) => {
       return;
     }
 
-    setLoggingOut(true);
-
     try {
-      await logoutAdmin();
+      await logout();
 
-      // Reset RootNavigator to Login screen
-      const rootNavigation =
-        navigation.getParent() || navigation;
-
-      rootNavigation.reset({
-        index: 0,
-        routes: [
-          {
-            name: 'Login',
-          },
-        ],
-      });
+      // RootNavigator automatically displays LoginScreen
+      // after AuthContext clears the authentication state.
 
     } catch (error) {
       Alert.alert(
         'Logout Failed',
-        error.message || 'Unable to logout',
+        error?.message || 'Unable to logout',
       );
-    } finally {
-      setLoggingOut(false);
     }
   };
 
@@ -187,13 +193,18 @@ const ProfileScreen = ({ navigation }) => {
       style={styles.container}
       edges={['top', 'left', 'right']}
     >
+
       <StatusBar
         barStyle="dark-content"
         backgroundColor="#F8FAFC"
       />
 
-      {/* Header */}
+      {/* ============================================ */}
+      {/* HEADER */}
+      {/* ============================================ */}
+
       <View style={styles.header}>
+
         <Text style={styles.headerTitle}>
           Profile
         </Text>
@@ -201,11 +212,17 @@ const ProfileScreen = ({ navigation }) => {
         <Text style={styles.headerSubtitle}>
           Manage your administrator account
         </Text>
+
       </View>
 
-      {/* Loading State */}
+      {/* ============================================ */}
+      {/* LOADING STATE */}
+      {/* ============================================ */}
+
       {loading ? (
+
         <View style={styles.centerContainer}>
+
           <ActivityIndicator
             size="large"
             color="#2563EB"
@@ -214,12 +231,17 @@ const ProfileScreen = ({ navigation }) => {
           <Text style={styles.loadingText}>
             Loading profile...
           </Text>
+
         </View>
 
       ) : error || !profile ? (
 
-        /* Error State */
+        /* ========================================== */
+        /* ERROR STATE */
+        /* ========================================== */
+
         <View style={styles.centerContainer}>
+
           <Icon
             name="alert-circle"
             size={48}
@@ -235,12 +257,16 @@ const ProfileScreen = ({ navigation }) => {
           </Text>
 
           <TouchableOpacity
-            style={styles.retryButton}
+            style={[
+              styles.retryButton,
+              loggingOut && styles.disabledButton,
+            ]}
             onPress={() => {
               setLoading(true);
               fetchAdminProfile();
             }}
             disabled={loggingOut}
+            activeOpacity={0.8}
           >
             <Text style={styles.retryButtonText}>
               Try Again
@@ -253,19 +279,25 @@ const ProfileScreen = ({ navigation }) => {
             disabled={loggingOut}
           >
             {loggingOut ? (
+
               <ActivityIndicator
                 size="small"
                 color="#DC2626"
               />
+
             ) : (
+
               <Text style={styles.logoutButtonText}>
                 Logout
               </Text>
+
             )}
           </TouchableOpacity>
+
         </View>
 
       ) : (
+
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
@@ -280,12 +312,14 @@ const ProfileScreen = ({ navigation }) => {
           }
         >
 
-          {/* ========================================
-              PROFILE OVERVIEW
-          ======================================== */}
+          {/* ======================================== */}
+          {/* PROFILE OVERVIEW */}
+          {/* ======================================== */}
 
           <View style={styles.profileCard}>
+
             <View style={styles.avatarWrapper}>
+
               <View style={styles.avatar}>
                 <Icon
                   name="user"
@@ -301,6 +335,7 @@ const ProfileScreen = ({ navigation }) => {
                   color="#FFFFFF"
                 />
               </View>
+
             </View>
 
             <Text style={styles.profileName}>
@@ -319,6 +354,7 @@ const ProfileScreen = ({ navigation }) => {
                 },
               ]}
             >
+
               <Icon
                 name={
                   isActive
@@ -341,14 +377,17 @@ const ProfileScreen = ({ navigation }) => {
                   ? 'Active Account'
                   : 'Inactive Account'}
               </Text>
+
             </View>
+
           </View>
 
-          {/* ========================================
-              ACCOUNT INFORMATION
-          ======================================== */}
+          {/* ======================================== */}
+          {/* ACCOUNT INFORMATION */}
+          {/* ======================================== */}
 
           <View style={styles.sectionCard}>
+
             <SectionHeader
               icon="user"
               title="Account Information"
@@ -396,13 +435,12 @@ const ProfileScreen = ({ navigation }) => {
               )}
               last
             />
+
           </View>
 
-         
-
-          {/* ========================================
-              LOGOUT BUTTON
-          ======================================== */}
+          {/* ======================================== */}
+          {/* LOGOUT BUTTON */}
+          {/* ======================================== */}
 
           <TouchableOpacity
             style={[
@@ -413,8 +451,11 @@ const ProfileScreen = ({ navigation }) => {
             disabled={loggingOut}
             activeOpacity={0.8}
           >
+
             {loggingOut ? (
+
               <>
+
                 <ActivityIndicator
                   size="small"
                   color="#DC2626"
@@ -423,9 +464,13 @@ const ProfileScreen = ({ navigation }) => {
                 <Text style={styles.logoutButtonText}>
                   Logging Out...
                 </Text>
+
               </>
+
             ) : (
+
               <>
+
                 <Icon
                   name="log-out"
                   size={20}
@@ -435,15 +480,19 @@ const ProfileScreen = ({ navigation }) => {
                 <Text style={styles.logoutButtonText}>
                   Logout
                 </Text>
+
               </>
+
             )}
+
           </TouchableOpacity>
 
-          {/* ========================================
-              FOOTER
-          ======================================== */}
+          {/* ======================================== */}
+          {/* FOOTER */}
+          {/* ======================================== */}
 
           <View style={styles.footer}>
+
             <Text style={styles.footerTitle}>
               Company Management System
             </Text>
@@ -451,10 +500,13 @@ const ProfileScreen = ({ navigation }) => {
             <Text style={styles.footerSubtitle}>
               Super Admin Portal
             </Text>
+
           </View>
 
         </ScrollView>
+
       )}
+
     </SafeAreaView>
   );
 };
@@ -469,15 +521,19 @@ const SectionHeader = ({
   subtitle,
 }) => (
   <View style={styles.sectionHeader}>
+
     <View style={styles.sectionIcon}>
+
       <Icon
         name={icon}
         size={21}
         color="#2563EB"
       />
+
     </View>
 
     <View style={styles.sectionHeaderContent}>
+
       <Text style={styles.sectionTitle}>
         {title}
       </Text>
@@ -485,7 +541,9 @@ const SectionHeader = ({
       <Text style={styles.sectionSubtitle}>
         {subtitle}
       </Text>
+
     </View>
+
   </View>
 );
 
@@ -506,15 +564,19 @@ const DetailRow = ({
       last && styles.lastDetailRow,
     ]}
   >
+
     <View style={styles.detailIcon}>
+
       <Icon
         name={icon}
         size={19}
         color="#64748B"
       />
+
     </View>
 
     <View style={styles.detailContent}>
+
       <Text style={styles.detailLabel}>
         {label}
       </Text>
@@ -530,23 +592,30 @@ const DetailRow = ({
       >
         {value}
       </Text>
+
     </View>
+
   </View>
 );
-
-export default ProfileScreen;
 
 // ==================================================
 // STYLES
 // ==================================================
 
 const styles = StyleSheet.create({
+
+  // ==================================================
+  // CONTAINER
+  // ==================================================
+
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
 
-  // Header
+  // ==================================================
+  // HEADER
+  // ==================================================
 
   header: {
     paddingHorizontal: 20,
@@ -572,7 +641,9 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
 
-  // Profile Overview
+  // ==================================================
+  // PROFILE OVERVIEW
+  // ==================================================
 
   profileCard: {
     backgroundColor: '#FFFFFF',
@@ -642,7 +713,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  // Section Cards
+  // ==================================================
+  // SECTION CARDS
+  // ==================================================
 
   sectionCard: {
     backgroundColor: '#FFFFFF',
@@ -688,7 +761,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Account Details
+  // ==================================================
+  // ACCOUNT DETAILS
+  // ==================================================
 
   detailRow: {
     flexDirection: 'row',
@@ -729,7 +804,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Account Security
+  // ==================================================
+  // ACCOUNT SECURITY
+  // ==================================================
 
   securityRow: {
     flexDirection: 'row',
@@ -765,7 +842,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  // Logout
+  // ==================================================
+  // LOGOUT
+  // ==================================================
 
   logoutButton: {
     minHeight: 55,
@@ -796,7 +875,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
 
-  // Footer
+  // ==================================================
+  // FOOTER
+  // ==================================================
 
   footer: {
     alignItems: 'center',
@@ -816,7 +897,9 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
 
-  // Loading and Error States
+  // ==================================================
+  // LOADING AND ERROR STATES
+  // ==================================================
 
   centerContainer: {
     flex: 1,
@@ -860,4 +943,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
+
 });
+
+export default ProfileScreen;
