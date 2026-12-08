@@ -311,23 +311,35 @@ const LoginScreen = () => {
           <TouchableOpacity
             style={[
               styles.loginButton,
-              (!username.trim() || !password.trim()) &&
+              (!username.trim() || !password || loading) &&
               styles.disabledButton,
             ]}
             activeOpacity={0.85}
             onPress={handleLogin}
-            disabled={!username.trim() || !password.trim()}
+            disabled={!username.trim() || !password || loading}
           >
-            <Text style={styles.loginButtonText}>
-              Login as{' '}
-              {roles.find((r) => r.id === selectedRole)?.title}
-            </Text>
+            {loading ? (
+              <>
+                <ActivityIndicator size="small" color="#FFFFFF" />
 
-            <Icon
-              name="arrow-right"
-              size={20}
-              color="#FFFFFF"
-            />
+                <Text style={styles.loginButtonText}>
+                  Logging in...
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.loginButtonText}>
+                  Login as{' '}
+                  {roles.find(r => r.id === selectedRole)?.title}
+                </Text>
+
+                <Icon
+                  name="arrow-right"
+                  size={20}
+                  color="#FFFFFF"
+                />
+              </>
+            )}
           </TouchableOpacity>
 
           {/* Footer */}
