@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Modal,
 } from 'react-native';
 
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -25,8 +26,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import {useAuth} from '../../context/AuthContext';
 
 import ApplyLeaveModal from '../../components/ApplyLeaveModal';
-import LeaveDetailsModal from '../../components/LeaveDetailsModal';
 
+import LeaveDetailsModal from '../../components/LeaveDetailsModal';
 
 import {
   LEAVE_STATUSES,
@@ -76,9 +77,7 @@ const LeaveCard = ({
 
   const dateRange =
     leave.start_date === leave.end_date
-
       ? formatLeaveDate(leave.start_date)
-
       : `${formatLeaveDate(
           leave.start_date,
         )} - ${formatLeaveDate(
@@ -92,7 +91,6 @@ const LeaveCard = ({
   const appliedOn =
     appliedDate &&
     Number.isFinite(appliedDate.getTime())
-
       ? appliedDate.toLocaleDateString(
           'en-GB',
           {
@@ -102,9 +100,7 @@ const LeaveCard = ({
             year: 'numeric',
           },
         )
-
       : '--';
-
 
   return (
 
@@ -116,7 +112,6 @@ const LeaveCard = ({
       accessibilityRole="button"
       accessibilityLabel={`View ${leaveTypeLabel} details`}
     >
-
 
       {/* LEAVE TYPE AND STATUS */}
 
@@ -132,7 +127,6 @@ const LeaveCard = ({
 
         </View>
 
-
         <View style={styles.leaveTypeContent}>
 
           <Text style={styles.leaveTypeName}>
@@ -140,22 +134,15 @@ const LeaveCard = ({
           </Text>
 
           <Text style={styles.leaveDays}>
-
             {totalDays}{' '}
-
-            {totalDays === 1
-              ? 'Day'
-              : 'Days'}
-
+            {totalDays === 1 ? 'Day' : 'Days'}
           </Text>
 
         </View>
 
-
         <View
           style={[
             styles.statusBadge,
-
             {
               backgroundColor:
                 statusConfig.background,
@@ -172,21 +159,17 @@ const LeaveCard = ({
           <Text
             style={[
               styles.statusText,
-
               {
                 color: statusConfig.color,
               },
             ]}
           >
-
             {statusConfig.label}
-
           </Text>
 
         </View>
 
       </View>
-
 
       {/* LEAVE DATE RANGE */}
 
@@ -199,31 +182,23 @@ const LeaveCard = ({
         />
 
         <Text style={styles.dateRangeText}>
-
           {dateRange}
-
         </Text>
 
       </View>
-
 
       {/* CARD FOOTER */}
 
       <View style={styles.cardFooter}>
 
         <Text style={styles.appliedDate}>
-
           Applied: {appliedOn}
-
         </Text>
-
 
         <View style={styles.viewDetails}>
 
           <Text style={styles.viewDetailsText}>
-
             View Details
-
           </Text>
 
           <Icon
@@ -292,7 +267,8 @@ const LeavesScreen = () => {
   // ERROR STATES
   // ==================================================
 
-  const [error, setError] = useState('');
+  const [error, setError] =
+    useState('');
 
   const [paginationError, setPaginationError] =
     useState('');
@@ -353,32 +329,24 @@ const LeavesScreen = () => {
 
       if (!employeeId) {
 
+        const message =
+          'Employee information is unavailable.';
+
         setLeaves([]);
-
         setTotal(0);
-
         setHasMore(false);
-
-        setError(
-          'Employee information is unavailable.',
-        );
-
+        setError(message);
         setLoading(false);
-
         setRefreshing(false);
-
         setLoadingMore(false);
 
         if (throwOnError) {
-          throw new Error(
-            'Employee information is unavailable.',
-          );
+          throw new Error(message);
         }
 
         return;
 
       }
-
 
       // Prevent duplicate pagination requests
 
@@ -389,37 +357,27 @@ const LeavesScreen = () => {
         return;
       }
 
-
       const currentRequestId =
         ++requestIdRef.current;
 
       requestInProgressRef.current = true;
 
-
       // Reset errors
 
       setError('');
-
       setPaginationError('');
-
 
       // Configure loading states
 
       setLoading(mode === 'initial');
-
       setRefreshing(mode === 'refresh');
-
       setLoadingMore(mode === 'more');
-
 
       if (mode === 'initial') {
 
         setLeaves([]);
-
         setTotal(0);
-
         setPage(1);
-
         setHasMore(false);
 
         loadedQueryRef.current = null;
@@ -428,21 +386,14 @@ const LeavesScreen = () => {
 
       }
 
-
       try {
 
         const result = await getEmployeeLeaves(
-
           employeeId,
-
           selectedStatus,
-
           requestedPage,
-
           PAGE_SIZE,
-
         );
-
 
         // Ignore outdated requests
 
@@ -453,7 +404,6 @@ const LeavesScreen = () => {
           return;
         }
 
-
         // Append or replace records
 
         if (mode === 'more') {
@@ -461,17 +411,13 @@ const LeavesScreen = () => {
           setLeaves(previousLeaves => {
 
             const existingIds = new Set(
-
               previousLeaves.map(
                 item => item.id,
               ),
-
             );
 
             const newLeaves = result.leaves.filter(
-
               item => !existingIds.has(item.id),
-
             );
 
             return [
@@ -487,17 +433,13 @@ const LeavesScreen = () => {
 
         }
 
-
         setTotal(result.total);
-
         setPage(result.page);
-
         setHasMore(result.hasMore);
 
         loadedQueryRef.current = queryKey;
 
         setLoadedQueryKey(queryKey);
-
 
       } catch (err) {
 
@@ -508,11 +450,9 @@ const LeavesScreen = () => {
           return;
         }
 
-
         const message =
           err.message ||
           'Unable to fetch leave requests.';
-
 
         if (mode === 'more') {
 
@@ -524,11 +464,9 @@ const LeavesScreen = () => {
 
         }
 
-
         if (throwOnError) {
           throw err;
         }
-
 
       } finally {
 
@@ -540,9 +478,7 @@ const LeavesScreen = () => {
           requestInProgressRef.current = false;
 
           setLoading(false);
-
           setRefreshing(false);
-
           setLoadingMore(false);
 
         }
@@ -570,20 +506,19 @@ const LeavesScreen = () => {
 
       focusedRef.current = true;
 
+      // Reset previous details loading state
+
+      setDetailsLoading(false);
+
       const sameQuery =
         loadedQueryRef.current === queryKey;
 
-
       fetchLeaveRequests({
-
         requestedPage: 1,
-
         mode: sameQuery
           ? 'refresh'
           : 'initial',
-
       });
-
 
       return () => {
 
@@ -620,7 +555,6 @@ const LeavesScreen = () => {
       return;
     }
 
-
     // Invalidate previous requests immediately
 
     requestIdRef.current += 1;
@@ -629,23 +563,14 @@ const LeavesScreen = () => {
 
     loadedQueryRef.current = null;
 
-
     setLoadedQueryKey(null);
-
     setSelectedStatus(status);
-
     setLeaves([]);
-
     setTotal(0);
-
     setPage(1);
-
     setHasMore(false);
-
     setError('');
-
     setPaginationError('');
-
     setLoading(true);
 
   };
@@ -658,11 +583,8 @@ const LeavesScreen = () => {
   const handleRefresh = () => {
 
     return fetchLeaveRequests({
-
       requestedPage: 1,
-
       mode: 'refresh',
-
     });
 
   };
@@ -685,13 +607,9 @@ const LeavesScreen = () => {
       return;
     }
 
-
     fetchLeaveRequests({
-
       requestedPage: page + 1,
-
       mode: 'more',
-
     });
 
   };
@@ -705,7 +623,9 @@ const LeavesScreen = () => {
 
     if (
       !employeeId ||
-      detailsInProgressRef.current
+      detailsInProgressRef.current ||
+      detailsModalVisible ||
+      !focusedRef.current
     ) {
       return;
     }
@@ -734,12 +654,14 @@ const LeavesScreen = () => {
 
     if (
       !leave?.id ||
+      !employeeId ||
+      applyModalVisible ||
+      detailsModalVisible ||
       detailsInProgressRef.current ||
       !focusedRef.current
     ) {
       return;
     }
-
 
     const currentRequestId =
       ++detailsRequestIdRef.current;
@@ -747,7 +669,6 @@ const LeavesScreen = () => {
     detailsInProgressRef.current = true;
 
     setDetailsLoading(true);
-
 
     try {
 
@@ -757,7 +678,6 @@ const LeavesScreen = () => {
         leave.id,
       );
 
-
       if (
         currentRequestId !== detailsRequestIdRef.current ||
         !focusedRef.current
@@ -765,6 +685,7 @@ const LeavesScreen = () => {
         return;
       }
 
+      // Verify employee ownership
 
       if (latestLeave.employee_id !== employeeId) {
 
@@ -774,11 +695,15 @@ const LeavesScreen = () => {
 
       }
 
-
       setSelectedLeave(latestLeave);
 
-      setDetailsModalVisible(true);
+      // Close loading popup
 
+      setDetailsLoading(false);
+
+      // Open actual leave details modal
+
+      setDetailsModalVisible(true);
 
     } catch (err) {
 
@@ -789,16 +714,13 @@ const LeavesScreen = () => {
         return;
       }
 
+      setDetailsLoading(false);
 
       Alert.alert(
-
         'Error',
-
         err.message ||
-        'Unable to fetch leave details.',
-
+          'Unable to fetch leave details.',
       );
-
 
     } finally {
 
@@ -843,20 +765,33 @@ const LeavesScreen = () => {
 
     setSelectedLeave(null);
 
-
     // Refresh current status filter
 
     await fetchLeaveRequests({
-
       requestedPage: 1,
-
       mode: 'refresh',
-
       throwOnError: true,
-
     });
 
   };
+
+
+  // ==================================================
+  // VISIBLE LEAVE REQUESTS
+  // ==================================================
+
+  const isCurrentQuery =
+    loadedQueryKey === queryKey;
+
+  const visibleLeaves =
+    isCurrentQuery
+      ? leaves
+      : [];
+
+  const visibleTotal =
+    isCurrentQuery
+      ? total
+      : 0;
 
 
   // ==================================================
@@ -866,13 +801,13 @@ const LeavesScreen = () => {
   const renderLeaveCard = ({item}) => (
 
     <LeaveCard
-
       leave={item}
-
       onPress={handleLeavePress}
-
-      disabled={detailsLoading}
-
+      disabled={
+        detailsLoading ||
+        applyModalVisible ||
+        detailsModalVisible
+      }
     />
 
   );
@@ -884,17 +819,17 @@ const LeavesScreen = () => {
 
   const renderEmptyState = () => {
 
-    if (loading || refreshing || error) {
+    if (
+      loading ||
+      refreshing ||
+      error
+    ) {
       return null;
     }
 
-
     const statusLabel = LEAVE_STATUSES.find(
-
       item => item.value === selectedStatus,
-
     )?.label;
-
 
     return (
 
@@ -910,28 +845,21 @@ const LeavesScreen = () => {
 
         </View>
 
-
         <Text style={styles.emptyTitle}>
 
           {selectedStatus === 'all'
-
             ? 'No Leave Requests'
-
             : `No ${statusLabel} Requests`}
 
         </Text>
 
-
         <Text style={styles.emptyDescription}>
 
           {selectedStatus === 'all'
-
             ? 'Your leave requests will appear here once you apply for leave.'
-
             : `You do not have any ${statusLabel?.toLowerCase()} leave requests.`}
 
         </Text>
-
 
         {selectedStatus === 'all' && !!employeeId && (
 
@@ -939,6 +867,7 @@ const LeavesScreen = () => {
             style={styles.emptyApplyButton}
             activeOpacity={0.7}
             onPress={handleApplyLeave}
+            disabled={detailsLoading}
           >
 
             <Icon
@@ -948,9 +877,7 @@ const LeavesScreen = () => {
             />
 
             <Text style={styles.emptyApplyText}>
-
               Apply Leave
-
             </Text>
 
           </TouchableOpacity>
@@ -982,9 +909,7 @@ const LeavesScreen = () => {
           />
 
           <Text style={styles.footerText}>
-
             Loading more requests...
-
           </Text>
 
         </View>
@@ -993,7 +918,6 @@ const LeavesScreen = () => {
 
     }
 
-
     if (paginationError) {
 
       return (
@@ -1001,21 +925,17 @@ const LeavesScreen = () => {
         <View style={styles.listFooter}>
 
           <Text style={styles.paginationErrorText}>
-
             {paginationError}
-
           </Text>
-
 
           <TouchableOpacity
             style={styles.retryButton}
             onPress={handleLoadMore}
+            activeOpacity={0.7}
           >
 
             <Text style={styles.retryButtonText}>
-
               Retry
-
             </Text>
 
           </TouchableOpacity>
@@ -1026,8 +946,7 @@ const LeavesScreen = () => {
 
     }
 
-
-    if (hasMore) {
+    if (hasMore && isCurrentQuery) {
 
       return (
 
@@ -1039,9 +958,7 @@ const LeavesScreen = () => {
         >
 
           <Text style={styles.loadMoreText}>
-
             Load More
-
           </Text>
 
           <Icon
@@ -1056,17 +973,14 @@ const LeavesScreen = () => {
 
     }
 
-
-    if (leaves.length > 0) {
+    if (visibleLeaves.length > 0) {
 
       return (
 
         <View style={styles.listFooter}>
 
           <Text style={styles.footerText}>
-
-            Showing {leaves.length} of {total} requests
-
+            Showing {visibleLeaves.length} of {visibleTotal} requests
           </Text>
 
         </View>
@@ -1084,24 +998,12 @@ const LeavesScreen = () => {
   // RENDER SCREEN
   // ==================================================
 
-  const visibleLeaves =
-    loadedQueryKey === queryKey
-      ? leaves
-      : [];
-
-  const visibleTotal =
-    loadedQueryKey === queryKey
-      ? total
-      : 0;
-
-
   return (
 
     <SafeAreaView
       style={styles.container}
       edges={['top', 'left', 'right']}
     >
-
 
       {/* ======================================== */}
       {/* SCREEN HEADER */}
@@ -1112,35 +1014,24 @@ const LeavesScreen = () => {
         <View style={styles.headerContent}>
 
           <Text style={styles.title}>
-
             My Leaves
-
           </Text>
 
           <Text style={styles.subtitle}>
-
             Manage your leave requests
-
           </Text>
 
         </View>
 
-
         <TouchableOpacity
-
           style={[
             styles.applyButton,
-
             (!employeeId || detailsLoading) &&
               styles.disabledButton,
           ]}
-
           activeOpacity={0.7}
-
           onPress={handleApplyLeave}
-
           disabled={!employeeId || detailsLoading}
-
         >
 
           <Icon
@@ -1150,9 +1041,7 @@ const LeavesScreen = () => {
           />
 
           <Text style={styles.applyButtonText}>
-
             Apply Leave
-
           </Text>
 
         </TouchableOpacity>
@@ -1179,51 +1068,34 @@ const LeavesScreen = () => {
             const selected =
               selectedStatus === item.value;
 
-
             return (
 
               <TouchableOpacity
-
                 key={item.value}
-
                 style={[
-
                   styles.filterButton,
-
                   selected &&
                     styles.selectedFilterButton,
-
                 ]}
-
                 activeOpacity={0.7}
-
                 disabled={detailsLoading}
-
                 onPress={() =>
                   handleStatusChange(item.value)
                 }
-
                 accessibilityRole="button"
-
                 accessibilityState={{
                   selected,
                 }}
-
               >
 
                 <Text
                   style={[
-
                     styles.filterText,
-
                     selected &&
                       styles.selectedFilterText,
-
                   ]}
                 >
-
                   {item.label}
-
                 </Text>
 
               </TouchableOpacity>
@@ -1244,9 +1116,7 @@ const LeavesScreen = () => {
       <View style={styles.historyHeader}>
 
         <Text style={styles.historyTitle}>
-
           Leave History
-
         </Text>
 
         <Text style={styles.requestCount}>
@@ -1276,19 +1146,14 @@ const LeavesScreen = () => {
           />
 
           <Text style={styles.loadingText}>
-
             Loading leave requests...
-
           </Text>
 
         </View>
 
       ) : error && visibleLeaves.length === 0 ? (
 
-
-        /* ====================================== */
         /* ERROR STATE */
-        /* ====================================== */
 
         <View style={styles.centerContainer}>
 
@@ -1302,37 +1167,23 @@ const LeavesScreen = () => {
 
           </View>
 
-
           <Text style={styles.errorTitle}>
-
             Unable to Load Leaves
-
           </Text>
-
 
           <Text style={styles.errorDescription}>
-
             {error}
-
           </Text>
 
-
           <TouchableOpacity
-
             style={styles.retryButton}
-
             activeOpacity={0.7}
-
             onPress={() =>
               fetchLeaveRequests({
-
                 requestedPage: 1,
-
                 mode: 'initial',
-
               })
             }
-
           >
 
             <Icon
@@ -1342,9 +1193,7 @@ const LeavesScreen = () => {
             />
 
             <Text style={styles.retryButtonText}>
-
               Try Again
-
             </Text>
 
           </TouchableOpacity>
@@ -1353,28 +1202,18 @@ const LeavesScreen = () => {
 
       ) : (
 
-
-        /* ====================================== */
         /* LEAVE HISTORY LIST */
-        /* ====================================== */
 
         <FlatList
-
           data={visibleLeaves}
-
           keyExtractor={item => item.id}
-
           renderItem={renderLeaveCard}
-
           showsVerticalScrollIndicator={false}
-
           contentContainerStyle={[
             styles.listContent,
-
             visibleLeaves.length === 0 &&
               styles.emptyListContent,
           ]}
-
           ListHeaderComponent={
 
             error ? (
@@ -1388,9 +1227,7 @@ const LeavesScreen = () => {
                 />
 
                 <Text style={styles.inlineErrorText}>
-
                   {error}
-
                 </Text>
 
                 <TouchableOpacity
@@ -1398,9 +1235,7 @@ const LeavesScreen = () => {
                 >
 
                   <Text style={styles.inlineRetryText}>
-
                     Retry
-
                   </Text>
 
                 </TouchableOpacity>
@@ -1410,37 +1245,38 @@ const LeavesScreen = () => {
             ) : null
 
           }
-
           ListEmptyComponent={renderEmptyState}
-
           ListFooterComponent={renderListFooter}
-
           refreshControl={
 
             <RefreshControl
-
               refreshing={refreshing}
-
               onRefresh={handleRefresh}
-
               colors={['#2563EB']}
-
               tintColor="#2563EB"
-
             />
 
           }
-
         />
 
       )}
 
 
       {/* ======================================== */}
-      {/* LEAVE DETAILS LOADING OVERLAY */}
+      {/* FULL SCREEN DETAILS LOADING MODAL */}
       {/* ======================================== */}
 
-      {detailsLoading && (
+      <Modal
+        visible={
+          detailsLoading &&
+          !detailsModalVisible &&
+          !applyModalVisible
+        }
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={() => {}}
+      >
 
         <View style={styles.detailsLoadingOverlay}>
 
@@ -1452,16 +1288,14 @@ const LeavesScreen = () => {
             />
 
             <Text style={styles.detailsLoadingText}>
-
               Loading leave details...
-
             </Text>
 
           </View>
 
         </View>
 
-      )}
+      </Modal>
 
 
       {/* ======================================== */}
@@ -1469,13 +1303,13 @@ const LeavesScreen = () => {
       {/* ======================================== */}
 
       <ApplyLeaveModal
-
-        visible={applyModalVisible}
-
+        visible={
+          applyModalVisible &&
+          !detailsLoading &&
+          !detailsModalVisible
+        }
         onClose={handleCloseApplyModal}
-
         onSuccess={handleLeaveSuccess}
-
       />
 
 
@@ -1484,15 +1318,14 @@ const LeavesScreen = () => {
       {/* ======================================== */}
 
       <LeaveDetailsModal
-
-        visible={detailsModalVisible}
-
+        visible={
+          detailsModalVisible &&
+          !detailsLoading &&
+          !applyModalVisible
+        }
         leaveRequest={selectedLeave}
-
         onClose={handleCloseDetailsModal}
-
         onSuccess={handleLeaveSuccess}
-
       />
 
     </SafeAreaView>
@@ -1830,8 +1663,8 @@ const styles = StyleSheet.create({
     height: 78,
     borderRadius: 39,
     backgroundColor: '#FEE2E2',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 18,
   },
 
@@ -1930,14 +1763,14 @@ const styles = StyleSheet.create({
   },
 
 
-  // DETAILS LOADING OVERLAY
+  // FULL SCREEN DETAILS LOADING MODAL
 
   detailsLoadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 100,
+    padding: 20,
   },
 
   detailsLoadingCard: {
