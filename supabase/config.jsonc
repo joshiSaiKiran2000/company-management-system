@@ -513,6 +513,12 @@
       "verify_jwt": false,
       "import_map": "./functions/delete-employee/deno.json",
       "entrypoint": "./functions/delete-employee/index.ts"
+    },
+    "delete-company": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/delete-company/deno.json",
+      "entrypoint": "./functions/delete-company/index.ts"
     }
   }
 }

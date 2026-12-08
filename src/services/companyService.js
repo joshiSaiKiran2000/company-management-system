@@ -579,3 +579,94 @@ export const logoutCompany = async () => {
 
   return true;
 };
+
+
+// ==================================================
+// DELETE COMPANY
+// ==================================================
+
+export const deleteCompany = async (
+    companyId,
+    confirmationCode,
+) => {
+    console.log('[Delete Company] Request started');
+    console.log('[Delete Company] Company UUID:', companyId);
+    console.log('[Delete Company] Company Code:', confirmationCode);
+
+    if (!companyId) {
+        throw new Error('Company ID is required');
+    }
+
+    if (!confirmationCode?.trim()) {
+        throw new Error('Confirmation code is required');
+    }
+
+    try {
+        console.log('[Delete Company] Calling Edge Function');
+
+        const { data, error } = await supabase.functions.invoke(
+            'delete-company',
+            {
+                method: 'POST',
+                body: {
+                    company_id: companyId,
+                    confirmation_code: confirmationCode.trim(),
+                },
+            },
+        );
+
+        console.log('[Delete Company] Response:', data);
+
+        if (error) {
+            console.log('[Delete Company] API Error:', error.message);
+
+            let errorMessage =
+                error.message || 'Unable to delete company';
+
+            if (error.context) {
+                console.log(
+                    '[Delete Company] HTTP Status:',
+                    error.context.status,
+                );
+
+                try {
+                    const response = await error.context.json();
+
+                    console.log(
+                        '[Delete Company] Error Response:',
+                        response,
+                    );
+
+                    errorMessage =
+                        response?.message ||
+                        response?.error ||
+                        errorMessage;
+                } catch (parseError) {
+                    console.log(
+                        '[Delete Company] Response Parse Error:',
+                        parseError.message,
+                    );
+                }
+            }
+
+            throw new Error(errorMessage);
+        }
+
+        if (!data?.success) {
+            throw new Error(
+                data?.message || 'Unable to delete company',
+            );
+        }
+
+        console.log('[Delete Company] Deletion successful');
+
+        return data.data;
+
+    } catch (error) {
+        console.log('[Delete Company] Final Error:', error);
+        console.log('[Delete Company] Error Message:', error?.message);
+        console.log('[Delete Company] Error Stack:', error?.stack);
+
+        throw error;
+    }
+};

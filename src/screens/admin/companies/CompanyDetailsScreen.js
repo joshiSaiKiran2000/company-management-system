@@ -11,17 +11,18 @@ import {
     ActivityIndicator,
     RefreshControl,
     StatusBar,
+    Alert,
 } from 'react-native';
 
 import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { getCompanyById } from '../../../services/companyService';
+import { getCompanyById, deleteCompany } from '../../../services/companyService';
 
 const CompanyDetailsScreen = ({ navigation, route }) => {
     const companyId = route.params?.companyId;
-
+    const [deleting, setDeleting] = useState(false);
     const [company, setCompany] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -65,6 +66,83 @@ const CompanyDetailsScreen = ({ navigation, route }) => {
         navigation.navigate('EditCompany', {
             companyId: company.id,
         });
+    };
+
+    const handleDeleteCompany = () => {
+        console.log('[Company Details] Delete button clicked');
+
+        if (!company || deleting) {
+            console.log('[Company Details] Deletion blocked', {
+                companyAvailable: !!company,
+                deleting,
+            });
+
+            return;
+        }
+
+        Alert.alert(
+            'Delete Company',
+            `Are you sure you want to delete ${company.company_name}?\n\nAll associated employees and login accounts will be permanently deleted.`,
+            [
+                {
+                    text: 'Cancel',
+                    style: 'cancel',
+                },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        console.log('[Company Details] Deletion confirmed');
+
+                        setDeleting(true);
+
+                        try {
+                            console.log(
+                                '[Company Details] Service function type:',
+                                typeof deleteCompany,
+                            );
+
+                            const result = await deleteCompany(
+                                company.id,
+                                company.company_code,
+                            );
+
+                            console.log(
+                                '[Company Details] Delete Result:',
+                                result,
+                            );
+
+                            Alert.alert(
+                                'Success',
+                                'Company deleted successfully.',
+                                [
+                                    {
+                                        text: 'OK',
+                                        onPress: () => navigation.goBack(),
+                                    },
+                                ],
+                                { cancelable: false },
+                            );
+
+                        } catch (error) {
+                            console.log('[Company Details] Error:', error);
+                            console.log('[Company Details] Message:', error?.message);
+                            console.log('[Company Details] Stack:', error?.stack);
+
+                            setDeleting(false);
+
+                            Alert.alert(
+                                'Delete Failed',
+                                error?.message ||
+                                String(error) ||
+                                'Unable to delete company',
+                            );
+                        }
+                    },
+                },
+            ],
+            { cancelable: true },
+        );
     };
 
     // Format registration date
@@ -382,19 +460,20 @@ const CompanyDetailsScreen = ({ navigation, route }) => {
                         </Text>
                     </TouchableOpacity>
 
-                    {/* Delete Company - Pending */}
+                    {/* Delete Company  */}
                     <TouchableOpacity
                         style={styles.deleteButton}
-                        disabled
+                        onPress={handleDeleteCompany}
+                        disabled={deleting}
                     >
                         <Icon
                             name="trash-2"
-                            size={20}
+                            size={19}
                             color="#DC2626"
                         />
 
                         <Text style={styles.deleteButtonText}>
-                            Delete Company
+                            {deleting ? 'Deleting...' : 'Delete Company'}
                         </Text>
                     </TouchableOpacity>
 
@@ -783,7 +862,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
         borderColor: '#FECACA',
-        opacity: 0.5,
     },
 
     deleteButtonText: {
