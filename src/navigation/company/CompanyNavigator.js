@@ -6,6 +6,7 @@ import DashboardScreen from '../../screens/company/DashboardScreen';
 import ProfileScreen from '../../screens/company/ProfileScreen';
 
 import EmployeeStack from './EmployeeStack';
+import AttendanceStack from './AttendanceStack';
 
 const Tab = createBottomTabNavigator();
 
@@ -38,6 +39,7 @@ const CompanyNavigator = () => {
           const icons = {
             Dashboard: 'home',
             Employees: 'users',
+            Attendance: 'clock',
             Profile: 'user',
           };
 
@@ -59,6 +61,11 @@ const CompanyNavigator = () => {
       <Tab.Screen
         name="Employees"
         component={EmployeeStack}
+      />
+
+      <Tab.Screen
+        name="Attendance"
+        component={AttendanceStack}
       />
 
       <Tab.Screen
