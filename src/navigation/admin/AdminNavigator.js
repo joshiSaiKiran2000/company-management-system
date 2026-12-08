@@ -9,7 +9,6 @@ import ProfileScreen from '../../screens/admin/ProfileScreen';
 
 // Stack Navigators
 import CompanyStack from './CompanyStack';
-// import EmployeeStack from './EmployeeStack';
 
 const Tab = createBottomTabNavigator();
 
@@ -66,10 +65,7 @@ const AdminNavigator = () => {
                 component={CompanyStack}
             />
 
-            {/* <Tab.Screen
-                name="Employees"
-                component={EmployeeStack}
-            /> */}
+         
 
             <Tab.Screen
                 name="Profile"
