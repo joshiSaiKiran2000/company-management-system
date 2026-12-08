@@ -526,3 +526,56 @@ export const getCurrentCompany = async () => {
 
   return data;
 };
+
+
+// ==================================================
+// GET COMPANY PROFILE
+// ==================================================
+
+export const getCompanyProfile = async () => {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw new Error(authError.message);
+  }
+
+  if (!user) {
+    throw new Error('User is not authenticated');
+  }
+
+  const { data: company, error: companyError } =
+    await supabase
+      .from('companies')
+      .select('*')
+      .eq('user_id', user.id)
+      .single();
+
+  if (companyError) {
+    throw new Error(companyError.message);
+  }
+
+  return {
+    ...company,
+    email: user.email || '',
+    last_sign_in_at: user.last_sign_in_at,
+  };
+};
+
+// ==================================================
+// LOGOUT COMPANY
+// ==================================================
+
+export const logoutCompany = async () => {
+  const { error } = await supabase.auth.signOut({
+    scope: 'local',
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return true;
+};
