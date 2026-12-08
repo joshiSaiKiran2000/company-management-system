@@ -269,6 +269,30 @@ const ProfileScreen = () => {
     );
   };
 
+
+
+  const handleSwitchCompany = () => {
+    if (loggingOut) return;
+
+    Alert.alert(
+      'Switch Company',
+      'Switching companies will log you out of your current account. You can log in to another company from the login screen.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: performLogout,
+        },
+      ],
+      {
+        cancelable: true,
+      },
+    );
+  };
   // ==================================================
   // RENDER SCREEN
   // ==================================================
@@ -725,8 +749,33 @@ const ProfileScreen = () => {
               )}
               last
             />
+            <TouchableOpacity
+              style={[
+                styles.switchCompanyButton,
+                { borderColor: primaryColor },
+                loggingOut && styles.disabledButton,
+              ]}
+              onPress={handleSwitchCompany}
+              disabled={loggingOut}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Switch Company"
+            >
+              <Icon
+                name="repeat"
+                size={21}
+                color={primaryColor}
+              />
 
-          </View>
+              <Text
+                style={[
+                  styles.switchCompanyText,
+                  { color: primaryColor },
+                ]}
+              >
+                Switch Company
+              </Text>
+            </TouchableOpacity>          </View>
 
           {/* ======================================== */}
           {/* PROFILE MANAGEMENT INFORMATION */}
@@ -1027,6 +1076,29 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 16,
   },
+
+  // ==================================================
+// SWITCH COMPANY BUTTON
+// ==================================================
+
+switchCompanyButton: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  minHeight: 54,
+  borderRadius: 12,
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#2563EB',
+  marginBottom: 14,
+},
+
+switchCompanyText: {
+  fontSize: 15,
+  fontWeight: '600',
+  color: '#2563EB',
+  marginLeft: 10,
+},
 
   logoImage: {
     width: '100%',
