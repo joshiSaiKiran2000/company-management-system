@@ -1,4 +1,8 @@
-import React, { useState, useCallback } from 'react';
+import React, {
+  useState,
+  useCallback,
+  useRef,
+} from 'react';
 
 import {
   View,
@@ -15,13 +19,18 @@ import {
 
 import Icon from 'react-native-vector-icons/Feather';
 
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
-import { useFocusEffect } from '@react-navigation/native';
+import {useFocusEffect} from '@react-navigation/native';
 
-import { getCompanyProfile } from '../../services/companyService';
+import {getCompanyProfile} from '../../services/companyService';
 
-import { useAuth } from '../../context/AuthContext';
+import {useAuth} from '../../context/AuthContext';
+
+import SwitchCompanyModal from '../../components/SwitchCompanyModal';
+
+import AddCompanyAccountModal from '../../components/AddCompanyAccountModal';
+
 
 // ==================================================
 // DEFAULT COMPANY COLORS
@@ -30,6 +39,7 @@ import { useAuth } from '../../context/AuthContext';
 const DEFAULT_PRIMARY_COLOR = '#2563EB';
 
 const DEFAULT_SECONDARY_COLOR = '#0F172A';
+
 
 // ==================================================
 // VALIDATE HEX COLOR
@@ -40,6 +50,7 @@ const getValidColor = (color, fallback) => {
     ? color
     : fallback;
 };
+
 
 // ==================================================
 // GET CONTRAST COLOR
@@ -66,6 +77,7 @@ const getContrastColor = hex => {
     : '#FFFFFF';
 };
 
+
 // ==================================================
 // COMPANY PROFILE SCREEN
 // ==================================================
@@ -77,35 +89,121 @@ const ProfileScreen = () => {
   // ==================================================
 
   const {
+    user,
+    company: authenticatedCompany,
+
     logout,
     logoutLoading: loggingOut,
+
+    logoutAllAccounts,
+    logoutAllLoading,
+
+    savedCompanies = [],
+    activeCompanyId,
+
+    switchingCompany,
+    addingCompany,
+
+    authenticationBusy,
   } = useAuth();
+
 
   // ==================================================
   // LOCAL STATE
   // ==================================================
 
-  const [company, setCompany] = useState(null);
+  const [company, setCompany] =
+    useState(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] =
+    useState(true);
 
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] =
+    useState(false);
 
-  const [imageError, setImageError] = useState(false);
+  const [imageError, setImageError] =
+    useState(false);
 
-  const [error, setError] = useState('');
+  const [error, setError] =
+    useState('');
+
+
+  // ==================================================
+  // MODAL STATES
+  // ==================================================
+
+  const [activeModal, setActiveModal] =
+    useState(null);
+
+
+  // ==================================================
+  // REFERENCES
+  // ==================================================
+
+  const requestIdRef = useRef(0);
+
+  const focusedRef = useRef(false);
+
+  const logoutInProgressRef = useRef(false);
+
+
+  // ==================================================
+  // CURRENT COMPANY ID
+  // ==================================================
+
+  const currentCompanyId =
+    authenticatedCompany?.id;
+
+
+  // ==================================================
+  // PREVENT DISPLAYING PREVIOUS COMPANY DATA
+  // ==================================================
+
+  const currentCompany =
+    company?.id === currentCompanyId
+      ? company
+      : null;
+
+
+  // ==================================================
+  // BUSY STATUS
+  // ==================================================
+
+  const isBusy = Boolean(
+    authenticationBusy ||
+    loggingOut ||
+    logoutAllLoading ||
+    switchingCompany ||
+    addingCompany
+  );
+
+
+  // ==================================================
+  // SAVED COMPANY COUNT
+  // ==================================================
+
+  const savedCompanyCount =
+    savedCompanies.length;
+
+  const otherCompanyCount =
+    savedCompanies.filter(
+      account =>
+        account.companyId !==
+        (activeCompanyId || currentCompanyId),
+    ).length;
+
 
   // ==================================================
   // DYNAMIC COMPANY COLORS
   // ==================================================
 
   const primaryColor = getValidColor(
-    company?.primary_color,
+    currentCompany?.primary_color,
     DEFAULT_PRIMARY_COLOR,
   );
 
   const secondaryColor = getValidColor(
-    company?.secondary_color,
+    currentCompany?.secondary_color,
     DEFAULT_SECONDARY_COLOR,
   );
 
@@ -115,32 +213,92 @@ const ProfileScreen = () => {
   const primaryTextColor =
     getContrastColor(primaryColor);
 
-  const isActive = company?.status === 'active';
+  const isActive =
+    currentCompany?.status === 'active';
+
 
   // ==================================================
   // FETCH COMPANY PROFILE
   // ==================================================
 
   const fetchProfile = useCallback(async () => {
+
+    const requestId =
+      ++requestIdRef.current;
+
     setError('');
 
     try {
-      const data = await getCompanyProfile();
+
+      if (!currentCompanyId) {
+
+        throw new Error(
+          'Active company account not found.',
+        );
+
+      }
+
+      const data =
+        await getCompanyProfile();
+
+      // Ignore outdated requests.
+
+      if (
+        !focusedRef.current ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
+
+      // Prevent another company's data from
+      // being displayed in the current session.
+
+      if (
+        !data ||
+        data.id !== currentCompanyId
+      ) {
+
+        throw new Error(
+          'Company profile does not match the active account.',
+        );
+
+      }
 
       setCompany(data);
 
       setImageError(false);
 
-    } catch (error) {
-      setError(
-        error?.message || 'Unable to load company profile',
-      );
+    } catch (err) {
+
+      if (
+        focusedRef.current &&
+        requestId === requestIdRef.current
+      ) {
+
+        setError(
+          err?.message ||
+            'Unable to load company profile.',
+        );
+
+      }
 
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+
+      if (
+        focusedRef.current &&
+        requestId === requestIdRef.current
+      ) {
+
+        setLoading(false);
+
+        setRefreshing(false);
+
+      }
+
     }
-  }, []);
+
+  }, [currentCompanyId]);
+
 
   // ==================================================
   // REFRESH ON SCREEN FOCUS
@@ -148,27 +306,72 @@ const ProfileScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
+
+      focusedRef.current = true;
+
+      setLoading(true);
+
+      setError('');
+
       fetchProfile();
+
+      return () => {
+
+        focusedRef.current = false;
+
+        // Invalidate outstanding profile requests.
+
+        requestIdRef.current += 1;
+
+      };
+
     }, [fetchProfile]),
   );
+
 
   // ==================================================
   // PULL TO REFRESH
   // ==================================================
 
   const handleRefresh = () => {
-    if (loggingOut) return;
+
+    if (
+      isBusy ||
+      refreshing
+    ) {
+      return;
+    }
 
     setRefreshing(true);
 
     fetchProfile();
+
   };
+
+
+  // ==================================================
+  // RETRY PROFILE
+  // ==================================================
+
+  const handleRetry = () => {
+
+    if (isBusy) {
+      return;
+    }
+
+    setLoading(true);
+
+    fetchProfile();
+
+  };
+
 
   // ==================================================
   // GET COMPANY INITIALS
   // ==================================================
 
   const getInitials = name => {
+
     return (name || 'Company')
       .trim()
       .split(/\s+/)
@@ -176,82 +379,222 @@ const ProfileScreen = () => {
       .map(word => word.charAt(0))
       .join('')
       .toUpperCase();
+
   };
+
 
   // ==================================================
   // FORMAT DATE
   // ==================================================
 
   const formatDate = date => {
-    if (!date) return 'Not available';
 
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) {
+    if (!date) {
       return 'Not available';
     }
 
-    return parsedDate.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
+    const parsedDate =
+      new Date(date);
+
+    if (
+      Number.isNaN(
+        parsedDate.getTime(),
+      )
+    ) {
+      return 'Not available';
+    }
+
+    return parsedDate.toLocaleDateString(
+      'en-IN',
+      {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      },
+    );
+
   };
+
 
   // ==================================================
   // FORMAT DATE AND TIME
   // ==================================================
 
   const formatDateTime = date => {
-    if (!date) return 'Not available';
 
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) {
+    if (!date) {
       return 'Not available';
     }
 
-    return parsedDate.toLocaleString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
+    const parsedDate =
+      new Date(date);
+
+    if (
+      Number.isNaN(
+        parsedDate.getTime(),
+      )
+    ) {
+      return 'Not available';
+    }
+
+    return parsedDate.toLocaleString(
+      'en-IN',
+      {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      },
+    );
+
   };
 
+
   // ==================================================
-  // LOGOUT COMPANY
+  // OPEN SWITCH COMPANY MODAL
+  // ==================================================
+
+  const handleSwitchCompany = () => {
+
+    if (
+      isBusy ||
+      logoutInProgressRef.current
+    ) {
+      return;
+    }
+
+    setActiveModal('switch');
+
+  };
+
+
+  // ==================================================
+  // CLOSE ACCOUNT MODALS
+  // ==================================================
+
+  const handleCloseModal = () => {
+
+    setActiveModal(null);
+
+  };
+
+
+  // ==================================================
+  // OPEN ADD COMPANY MODAL
+  // ==================================================
+
+  const handleAddCompany = () => {
+
+    if (isBusy) {
+      return;
+    }
+
+    setActiveModal('add');
+
+  };
+
+
+  // ==================================================
+  // BACK TO SWITCH COMPANY MODAL
+  // ==================================================
+
+  const handleBackToSavedCompanies = () => {
+
+    if (isBusy) {
+      return;
+    }
+
+    setActiveModal('switch');
+
+  };
+
+
+  // ==================================================
+  // LOGOUT CURRENT COMPANY
   // ==================================================
 
   const performLogout = async () => {
-    if (loggingOut) return;
+
+    if (
+      isBusy ||
+      logoutInProgressRef.current
+    ) {
+      return;
+    }
+
+    logoutInProgressRef.current = true;
+
+    setActiveModal(null);
 
     try {
-      await logout();
 
-      // AuthContext clears the stored session.
-      // RootNavigator automatically displays LoginScreen.
+      // AuthContext handles:
+      //
+      // 1. Logout current company.
+      // 2. Remove its saved session.
+      // 3. Activate another valid saved company.
+      // 4. Reset navigation.
+      // 5. Return to login if no account remains.
 
-    } catch (error) {
+      const result =
+        await logout();
+
+      if (result?.failedRevocations > 0) {
+
+        Alert.alert(
+          'Logout Notice',
+          'The account was removed locally, but its remote session could not be revoked.',
+        );
+
+      }
+
+    } catch (err) {
+
       Alert.alert(
         'Logout Failed',
-        error?.message || 'Unable to logout',
+        err?.message ||
+          'Unable to logout. Please try again.',
       );
+
+    } finally {
+
+      logoutInProgressRef.current = false;
+
     }
+
   };
 
+
   // ==================================================
-  // CONFIRM LOGOUT
+  // CONFIRM CURRENT COMPANY LOGOUT
   // ==================================================
 
   const handleLogout = () => {
-    if (loggingOut) return;
+
+    if (
+      isBusy ||
+      logoutInProgressRef.current
+    ) {
+      return;
+    }
+
+    const companyName =
+      currentCompany?.company_name ||
+      authenticatedCompany?.company_name ||
+      'your current company';
+
+    const message =
+      otherCompanyCount > 0
+
+        ? `Are you sure you want to logout from ${companyName}?\n\nThis account will be removed from your saved companies. Another valid saved company will be activated automatically.`
+
+        : `Are you sure you want to logout from ${companyName}?\n\nYou will be returned to the login screen if no other valid saved account is available.`;
 
     Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
+      'Logout Current Company',
+      message,
       [
         {
           text: 'Cancel',
@@ -267,46 +610,190 @@ const ProfileScreen = () => {
         cancelable: true,
       },
     );
+
   };
 
 
+  // ==================================================
+  // LOGOUT ALL COMPANY ACCOUNTS
+  // ==================================================
 
-  const handleSwitchCompany = () => {
-    if (loggingOut) return;
+  const performLogoutAll = async () => {
+
+    if (
+      isBusy ||
+      logoutInProgressRef.current
+    ) {
+      return;
+    }
+
+    logoutInProgressRef.current = true;
+
+    setActiveModal(null);
+
+    try {
+
+      // AuthContext handles:
+      //
+      // 1. Attempt to revoke saved sessions.
+      // 2. Clear all locally saved credentials.
+      // 3. Clear active company information.
+      // 4. Reset authentication state.
+      // 5. Return to LoginScreen.
+
+      const result =
+        await logoutAllAccounts();
+
+      if (result?.failedRevocations > 0) {
+
+        Alert.alert(
+          'Logout Notice',
+          'Saved accounts were removed from this device, but some remote sessions could not be revoked. This may happen when the network is unavailable.',
+        );
+
+      }
+
+    } catch (err) {
+
+      Alert.alert(
+        'Logout Failed',
+        err?.message ||
+          'Unable to logout all accounts. Please try again.',
+      );
+
+    } finally {
+
+      logoutInProgressRef.current = false;
+
+    }
+
+  };
+
+
+  // ==================================================
+  // CONFIRM LOGOUT ALL ACCOUNTS
+  // ==================================================
+
+  const handleLogoutAll = () => {
+
+    if (
+      isBusy ||
+      logoutInProgressRef.current
+    ) {
+      return;
+    }
 
     Alert.alert(
-      'Switch Company',
-      'Switching companies will log you out of your current account. You can log in to another company from the login screen.',
+      'Logout All Accounts',
+      'Are you sure you want to logout from all company accounts?\n\nAll saved company sessions on this device will be removed. You will need to login again to access your companies.',
       [
         {
           text: 'Cancel',
           style: 'cancel',
         },
         {
-          text: 'switch',
+          text: 'Logout All',
           style: 'destructive',
-          onPress: performLogout,
+          onPress: performLogoutAll,
         },
       ],
       {
         cancelable: true,
       },
     );
+
   };
+
+
+  // ==================================================
+  // RENDER ACCOUNT MANAGEMENT
+  // ==================================================
+
+  const renderAccountManagement = () => (
+
+    <View style={styles.section}>
+
+      <SectionHeader
+        icon="settings"
+        title="Account Management"
+        subtitle="Manage your saved company accounts"
+        primaryColor={primaryColor}
+        primaryTextColor={primaryTextColor}
+      />
+
+
+      {/* SWITCH COMPANY */}
+
+      <AccountActionRow
+        icon="repeat"
+        title="Switch Company"
+        subtitle={
+          `${savedCompanyCount} saved company ${
+            savedCompanyCount === 1
+              ? 'account'
+              : 'accounts'
+          }`
+        }
+        color={primaryColor}
+        iconBackground="#EFF6FF"
+        onPress={handleSwitchCompany}
+        disabled={isBusy}
+        loading={switchingCompany}
+      />
+
+
+      {/* LOGOUT CURRENT COMPANY */}
+
+      <AccountActionRow
+        icon="log-out"
+        title="Logout"
+        subtitle={
+          otherCompanyCount > 0
+            ? 'Sign out and activate another saved company'
+            : 'Sign out of the current company'
+        }
+        color="#DC2626"
+        iconBackground="#FEF2F2"
+        onPress={handleLogout}
+        disabled={isBusy}
+        loading={loggingOut}
+      />
+
+
+      {/* LOGOUT ALL ACCOUNTS */}
+
+      <AccountActionRow
+        icon="power"
+        title="Logout All Accounts"
+        subtitle="Remove all saved company sessions"
+        color="#DC2626"
+        iconBackground="#FEF2F2"
+        onPress={handleLogoutAll}
+        disabled={isBusy}
+        loading={logoutAllLoading}
+        last
+      />
+
+    </View>
+
+  );
+
+
   // ==================================================
   // RENDER SCREEN
   // ==================================================
 
   return (
+
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
-    >
+      edges={['top', 'left', 'right']}>
 
       <StatusBar
         barStyle="dark-content"
         backgroundColor="#F8FAFC"
       />
+
 
       {/* ============================================ */}
       {/* HEADER */}
@@ -329,13 +816,14 @@ const ProfileScreen = () => {
         <TouchableOpacity
           style={[
             styles.headerLogoutButton,
-            loggingOut && styles.disabledButton,
+            isBusy && styles.disabledButton,
           ]}
           onPress={handleLogout}
-          disabled={loggingOut}
+          disabled={isBusy}
           activeOpacity={0.7}
-          accessibilityLabel="Logout"
-        >
+          accessibilityRole="button"
+          accessibilityLabel="Logout current company">
+
           {loggingOut ? (
 
             <ActivityIndicator
@@ -352,9 +840,11 @@ const ProfileScreen = () => {
             />
 
           )}
+
         </TouchableOpacity>
 
       </View>
+
 
       {/* ============================================ */}
       {/* LOADING STATE */}
@@ -375,77 +865,103 @@ const ProfileScreen = () => {
 
         </View>
 
-      ) : error || !company ? (
+      ) : error || !currentCompany ? (
+
 
         /* ========================================== */
         /* ERROR STATE */
         /* ========================================== */
 
-        <View style={styles.centerContainer}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={
+            styles.errorScrollContent
+          }>
 
-          <View style={styles.errorIcon}>
-            <Icon
-              name="alert-circle"
-              size={32}
-              color="#DC2626"
-            />
-          </View>
+          <View style={styles.errorContainer}>
 
-          <Text style={styles.errorTitle}>
-            Unable to load profile
-          </Text>
+            <View style={styles.errorIcon}>
 
-          <Text style={styles.errorDescription}>
-            {error || 'Company profile not found'}
-          </Text>
+              <Icon
+                name="alert-circle"
+                size={32}
+                color="#DC2626"
+              />
 
-          <TouchableOpacity
-            style={[
-              styles.retryButton,
-              { backgroundColor: primaryColor },
-              loggingOut && styles.disabledButton,
-            ]}
-            onPress={() => {
-              setLoading(true);
-              fetchProfile();
-            }}
-            disabled={loggingOut}
-          >
+            </View>
 
-            <Icon
-              name="refresh-cw"
-              size={17}
-              color={primaryTextColor}
-            />
-
-            <Text
-              style={[
-                styles.retryButtonText,
-                { color: primaryTextColor },
-              ]}
-            >
-              Try Again
+            <Text style={styles.errorTitle}>
+              Unable to load profile
             </Text>
 
-          </TouchableOpacity>
+            <Text style={styles.errorDescription}>
 
-        </View>
+              {error ||
+                'Company profile not found'}
+
+            </Text>
+
+            <TouchableOpacity
+              style={[
+                styles.retryButton,
+                {
+                  backgroundColor:
+                    primaryColor,
+                },
+                isBusy &&
+                  styles.disabledButton,
+              ]}
+              onPress={handleRetry}
+              disabled={isBusy}
+              activeOpacity={0.8}>
+
+              <Icon
+                name="refresh-cw"
+                size={17}
+                color={primaryTextColor}
+              />
+
+              <Text
+                style={[
+                  styles.retryButtonText,
+                  {
+                    color:
+                      primaryTextColor,
+                  },
+                ]}>
+
+                Try Again
+
+              </Text>
+
+            </TouchableOpacity>
+
+          </View>
+
+          {/* Keep account management accessible
+              even when profile loading fails. */}
+
+          {renderAccountManagement()}
+
+        </ScrollView>
 
       ) : (
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={
+            styles.scrollContent
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
               colors={[primaryColor]}
               tintColor={primaryColor}
-              enabled={!loggingOut}
+              enabled={!isBusy}
             />
-          }
-        >
+          }>
+
 
           {/* ======================================== */}
           {/* COMPANY PROFILE CARD */}
@@ -454,55 +970,79 @@ const ProfileScreen = () => {
           <View
             style={[
               styles.profileCard,
-              { backgroundColor: secondaryColor },
-            ]}
-          >
+              {
+                backgroundColor:
+                  secondaryColor,
+              },
+            ]}>
 
             <View style={styles.companyLogo}>
 
-              {company.logo_url && !imageError ? (
+              {currentCompany.logo_url &&
+              !imageError ? (
 
                 <Image
                   source={{
-                    uri: company.logo_url,
+                    uri: currentCompany.logo_url,
                   }}
                   style={styles.logoImage}
                   resizeMode="contain"
-                  onError={() => setImageError(true)}
+                  onError={() =>
+                    setImageError(true)
+                  }
                 />
 
               ) : (
 
                 <Text
-                  style={[
-                    styles.companyInitials,
-                    { color: '#0F172A' },
-                  ]}
-                >
-                  {getInitials(company.company_name)}
+                  style={
+                    styles.companyInitials
+                  }>
+
+                  {getInitials(
+                    currentCompany.company_name,
+                  )}
+
                 </Text>
 
               )}
 
             </View>
 
+
+            {/* COMPANY NAME */}
+
             <Text
               style={[
                 styles.companyName,
-                { color: secondaryTextColor },
-              ]}
-            >
-              {company.company_name}
+                {
+                  color:
+                    secondaryTextColor,
+                },
+              ]}>
+
+              {currentCompany.company_name}
+
             </Text>
+
+
+            {/* COMPANY CODE */}
 
             <Text
               style={[
                 styles.companyCode,
-                { color: secondaryTextColor },
-              ]}
-            >
-              {company.company_code}
+                {
+                  color:
+                    secondaryTextColor,
+                },
+              ]}>
+
+              {currentCompany.company_code}
+
             </Text>
+
+
+            {/* ACCOUNT ROLE */}
 
             <View style={styles.roleContainer}>
 
@@ -515,30 +1055,38 @@ const ProfileScreen = () => {
               <Text
                 style={[
                   styles.roleText,
-                  { color: secondaryTextColor },
-                ]}
-              >
+                  {
+                    color:
+                      secondaryTextColor,
+                  },
+                ]}>
+
                 Company Admin
+
               </Text>
 
             </View>
 
+
+            {/* COMPANY STATUS */}
+
             <View
               style={[
                 styles.statusBadge,
+
                 isActive
                   ? styles.activeBadge
                   : styles.inactiveBadge,
-              ]}
-            >
+              ]}>
 
               <View
                 style={[
                   styles.statusDot,
                   {
-                    backgroundColor: isActive
-                      ? '#16A34A'
-                      : '#DC2626',
+                    backgroundColor:
+                      isActive
+                        ? '#16A34A'
+                        : '#DC2626',
                   },
                 ]}
               />
@@ -551,14 +1099,18 @@ const ProfileScreen = () => {
                       ? '#15803D'
                       : '#DC2626',
                   },
-                ]}
-              >
-                {isActive ? 'Active' : 'Inactive'}
+                ]}>
+
+                {isActive
+                  ? 'Active'
+                  : 'Inactive'}
+
               </Text>
 
             </View>
 
           </View>
+
 
           {/* ======================================== */}
           {/* COMPANY INFORMATION */}
@@ -577,35 +1129,46 @@ const ProfileScreen = () => {
             <DetailRow
               icon="hash"
               label="Company ID"
-              value={company.company_code}
+              value={
+                currentCompany.company_code
+              }
             />
 
             <DetailRow
               icon="briefcase"
               label="Company Name"
-              value={company.company_name}
+              value={
+                currentCompany.company_name
+              }
             />
 
             <DetailRow
               icon="phone"
               label="Phone Number"
-              value={company.phone_number}
+              value={
+                currentCompany.phone_number
+              }
             />
 
             <DetailRow
               icon="map-pin"
               label="Address"
-              value={company.address}
+              value={
+                currentCompany.address
+              }
             />
 
             <DetailRow
               icon="calendar"
               label="Registered On"
-              value={formatDate(company.created_at)}
+              value={formatDate(
+                currentCompany.created_at,
+              )}
               last
             />
 
           </View>
+
 
           {/* ======================================== */}
           {/* COMPANY BRANDING */}
@@ -637,6 +1200,7 @@ const ProfileScreen = () => {
 
             </View>
 
+
             {/* ====================================== */}
             {/* THEME PREVIEW */}
             {/* ====================================== */}
@@ -651,10 +1215,10 @@ const ProfileScreen = () => {
                 style={[
                   styles.previewHeader,
                   {
-                    backgroundColor: secondaryColor,
+                    backgroundColor:
+                      secondaryColor,
                   },
-                ]}
-              >
+                ]}>
 
                 <Icon
                   name="briefcase"
@@ -665,37 +1229,48 @@ const ProfileScreen = () => {
                 <Text
                   style={[
                     styles.previewHeaderText,
-                    { color: secondaryTextColor },
+                    {
+                      color:
+                        secondaryTextColor,
+                    },
                   ]}
-                  numberOfLines={1}
-                >
-                  {company.company_name}
+                  numberOfLines={1}>
+
+                  {currentCompany.company_name}
+
                 </Text>
 
               </View>
 
               <View style={styles.previewBody}>
 
-                <Text style={styles.previewBodyText}>
+                <Text
+                  style={styles.previewBodyText}>
+
                   Your company workspace
+
                 </Text>
 
                 <View
                   style={[
                     styles.previewButton,
                     {
-                      backgroundColor: primaryColor,
+                      backgroundColor:
+                        primaryColor,
                     },
-                  ]}
-                >
+                  ]}>
 
                   <Text
                     style={[
                       styles.previewButtonText,
-                      { color: primaryTextColor },
-                    ]}
-                  >
+                      {
+                        color:
+                          primaryTextColor,
+                      },
+                    ]}>
+
                     Primary Button
+
                   </Text>
 
                 </View>
@@ -705,6 +1280,7 @@ const ProfileScreen = () => {
             </View>
 
           </View>
+
 
           {/* ======================================== */}
           {/* ACCOUNT INFORMATION */}
@@ -723,7 +1299,10 @@ const ProfileScreen = () => {
             <DetailRow
               icon="mail"
               label="Email Address"
-              value={company.email}
+              value={
+                user?.email ||
+                currentCompany.email
+              }
             />
 
             <DetailRow
@@ -735,9 +1314,15 @@ const ProfileScreen = () => {
             <DetailRow
               icon="activity"
               label="Company Status"
-              value={isActive ? 'Active' : 'Inactive'}
+              value={
+                isActive
+                  ? 'Active'
+                  : 'Inactive'
+              }
               valueColor={
-                isActive ? '#15803D' : '#DC2626'
+                isActive
+                  ? '#15803D'
+                  : '#DC2626'
               }
             />
 
@@ -745,37 +1330,21 @@ const ProfileScreen = () => {
               icon="clock"
               label="Last Login"
               value={formatDateTime(
-                company.last_sign_in_at,
+                user?.last_sign_in_at ||
+                  currentCompany.last_sign_in_at,
               )}
               last
             />
-            <TouchableOpacity
-              style={[
-                styles.switchCompanyButton,
-                { borderColor: primaryColor },
-                loggingOut && styles.disabledButton,
-              ]}
-              onPress={handleSwitchCompany}
-              disabled={loggingOut}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Switch Company"
-            >
-              <Icon
-                name="repeat"
-                size={21}
-                color={primaryColor}
-              />
 
-              <Text
-                style={[
-                  styles.switchCompanyText,
-                  { color: primaryColor },
-                ]}
-              >
-                Switch Company
-              </Text>
-            </TouchableOpacity>          </View>
+          </View>
+
+
+          {/* ======================================== */}
+          {/* ACCOUNT MANAGEMENT */}
+          {/* ======================================== */}
+
+          {renderAccountManagement()}
+
 
           {/* ======================================== */}
           {/* PROFILE MANAGEMENT INFORMATION */}
@@ -786,9 +1355,11 @@ const ProfileScreen = () => {
             <View
               style={[
                 styles.infoIcon,
-                { backgroundColor: primaryColor },
-              ]}
-            >
+                {
+                  backgroundColor:
+                    primaryColor,
+                },
+              ]}>
 
               <Icon
                 name="info"
@@ -804,76 +1375,74 @@ const ProfileScreen = () => {
                 Profile Management
               </Text>
 
-              <Text style={styles.infoDescription}>
-                Company information and branding are
-                managed by the Super Admin. Contact your
-                administrator to update company details.
+              <Text
+                style={styles.infoDescription}>
+
+                Company information and branding
+                are managed by the Super Admin.
+                Contact your administrator to
+                update company details.
+
               </Text>
 
             </View>
 
           </View>
 
+
           {/* ======================================== */}
-          {/* LOGOUT BUTTON */}
+          {/* ACCOUNT SECURITY INFORMATION */}
           {/* ======================================== */}
 
-          <TouchableOpacity
-            style={[
-              styles.logoutButton,
-              loggingOut && styles.disabledButton,
-            ]}
-            onPress={handleLogout}
-            disabled={loggingOut}
-            activeOpacity={0.8}
-          >
+          <View style={styles.securityContainer}>
 
-            {loggingOut ? (
+            <Icon
+              name="shield"
+              size={15}
+              color="#64748B"
+            />
 
-              <>
+            <Text style={styles.securityText}>
 
-                <ActivityIndicator
-                  size="small"
-                  color="#DC2626"
-                />
+              Your company sessions are securely
+              stored on this device.
 
-                <Text style={styles.logoutButtonText}>
-                  Logging Out...
-                </Text>
+            </Text>
 
-              </>
-
-            ) : (
-
-              <>
-
-                <Icon
-                  name="log-out"
-                  size={21}
-                  color="#DC2626"
-                />
-
-                <Text style={styles.logoutButtonText}>
-                  Logout
-                </Text>
-
-              </>
-
-            )}
-
-          </TouchableOpacity>
-
-          <Text style={styles.logoutHint}>
-            Securely sign out of your company account.
-          </Text>
+          </View>
 
         </ScrollView>
 
       )}
 
+
+      {/* ============================================ */}
+      {/* SWITCH COMPANY MODAL */}
+      {/* ============================================ */}
+
+      <SwitchCompanyModal
+        visible={activeModal === 'switch'}
+        onClose={handleCloseModal}
+        onAddCompany={handleAddCompany}
+      />
+
+
+      {/* ============================================ */}
+      {/* ADD COMPANY ACCOUNT MODAL */}
+      {/* ============================================ */}
+
+      <AddCompanyAccountModal
+        visible={activeModal === 'add'}
+        onClose={handleCloseModal}
+        onBack={handleBackToSavedCompanies}
+      />
+
     </SafeAreaView>
+
   );
+
 };
+
 
 // ==================================================
 // REUSABLE SECTION HEADER
@@ -886,14 +1455,17 @@ const SectionHeader = ({
   primaryColor,
   primaryTextColor,
 }) => (
+
   <View style={styles.sectionHeader}>
 
     <View
       style={[
         styles.sectionIcon,
-        { backgroundColor: primaryColor },
-      ]}
-    >
+        {
+          backgroundColor:
+            primaryColor,
+        },
+      ]}>
 
       <Icon
         name={icon}
@@ -916,7 +1488,9 @@ const SectionHeader = ({
     </View>
 
   </View>
+
 );
+
 
 // ==================================================
 // REUSABLE DETAIL ROW
@@ -929,12 +1503,12 @@ const DetailRow = ({
   valueColor = '#0F172A',
   last = false,
 }) => (
+
   <View
     style={[
       styles.detailRow,
       !last && styles.detailRowBorder,
-    ]}
-  >
+    ]}>
 
     <View style={styles.detailIcon}>
 
@@ -955,29 +1529,38 @@ const DetailRow = ({
       <Text
         style={[
           styles.detailValue,
-          { color: valueColor },
+          {color: valueColor},
         ]}
-        selectable
-      >
+        selectable>
+
         {value || 'Not available'}
+
       </Text>
 
     </View>
 
   </View>
+
 );
+
 
 // ==================================================
 // REUSABLE COLOR CARD
 // ==================================================
 
-const ColorCard = ({ title, color }) => (
+const ColorCard = ({
+  title,
+  color,
+}) => (
+
   <View style={styles.colorCard}>
 
     <View
       style={[
         styles.colorSwatch,
-        { backgroundColor: color },
+        {
+          backgroundColor: color,
+        },
       ]}
     />
 
@@ -987,13 +1570,110 @@ const ColorCard = ({ title, color }) => (
 
     <Text
       style={styles.colorValue}
-      selectable
-    >
+      selectable>
+
       {color.toUpperCase()}
+
     </Text>
 
   </View>
+
 );
+
+
+// ==================================================
+// REUSABLE ACCOUNT ACTION ROW
+// ==================================================
+
+const AccountActionRow = ({
+  icon,
+  title,
+  subtitle,
+  color = '#2563EB',
+  iconBackground = '#EFF6FF',
+  onPress,
+  disabled = false,
+  loading = false,
+  last = false,
+}) => (
+
+  <TouchableOpacity
+    style={[
+      styles.accountActionRow,
+
+      !last &&
+        styles.accountActionBorder,
+
+      disabled &&
+        !loading &&
+        styles.disabledButton,
+    ]}
+    activeOpacity={0.7}
+    disabled={disabled || loading}
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityLabel={title}>
+
+    <View
+      style={[
+        styles.accountActionIcon,
+        {
+          backgroundColor:
+            iconBackground,
+        },
+      ]}>
+
+      <Icon
+        name={icon}
+        size={21}
+        color={color}
+      />
+
+    </View>
+
+    <View style={styles.accountActionContent}>
+
+      <Text
+        style={[
+          styles.accountActionTitle,
+          {color},
+        ]}>
+
+        {title}
+
+      </Text>
+
+      <Text style={styles.accountActionSubtitle}>
+
+        {loading
+          ? 'Please wait...'
+          : subtitle}
+
+      </Text>
+
+    </View>
+
+    {loading ? (
+
+      <ActivityIndicator
+        size="small"
+        color={color}
+      />
+
+    ) : (
+
+      <Icon
+        name="chevron-right"
+        size={20}
+        color="#94A3B8"
+      />
+
+    )}
+
+  </TouchableOpacity>
+
+);
+
 
 // ==================================================
 // STYLES
@@ -1009,6 +1689,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
+
 
   // ==================================================
   // HEADER
@@ -1055,6 +1736,7 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
 
+
   // ==================================================
   // COMPANY PROFILE CARD
   // ==================================================
@@ -1077,29 +1759,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
 
-  // ==================================================
-// SWITCH COMPANY BUTTON
-// ==================================================
-
-switchCompanyButton: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: 54,
-  borderRadius: 12,
-  backgroundColor: '#FFFFFF',
-  borderWidth: 1,
-  borderColor: '#2563EB',
-  marginBottom: 14,
-},
-
-switchCompanyText: {
-  fontSize: 15,
-  fontWeight: '600',
-  color: '#2563EB',
-  marginLeft: 10,
-},
-
   logoImage: {
     width: '100%',
     height: '100%',
@@ -1108,6 +1767,7 @@ switchCompanyText: {
   companyInitials: {
     fontSize: 30,
     fontWeight: '700',
+    color: '#0F172A',
   },
 
   companyName: {
@@ -1133,6 +1793,7 @@ switchCompanyText: {
     fontWeight: '500',
     marginLeft: 6,
   },
+
 
   // ==================================================
   // STATUS BADGE
@@ -1166,6 +1827,7 @@ switchCompanyText: {
     fontSize: 12,
     fontWeight: '600',
   },
+
 
   // ==================================================
   // SECTION CARDS
@@ -1215,6 +1877,7 @@ switchCompanyText: {
     lineHeight: 18,
   },
 
+
   // ==================================================
   // DETAIL ROWS
   // ==================================================
@@ -1255,6 +1918,7 @@ switchCompanyText: {
     fontWeight: '600',
     lineHeight: 21,
   },
+
 
   // ==================================================
   // COMPANY BRANDING
@@ -1298,6 +1962,7 @@ switchCompanyText: {
     color: '#64748B',
     marginTop: 6,
   },
+
 
   // ==================================================
   // THEME PREVIEW
@@ -1352,6 +2017,49 @@ switchCompanyText: {
     fontWeight: '600',
   },
 
+
+  // ==================================================
+  // ACCOUNT MANAGEMENT
+  // ==================================================
+
+  accountActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+  },
+
+  accountActionBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+
+  accountActionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+
+  accountActionContent: {
+    flex: 1,
+    marginRight: 10,
+  },
+
+  accountActionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  accountActionSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 18,
+    marginTop: 5,
+  },
+
+
   // ==================================================
   // PROFILE MANAGEMENT INFORMATION
   // ==================================================
@@ -1393,41 +2101,39 @@ switchCompanyText: {
     lineHeight: 19,
   },
 
+
   // ==================================================
-  // LOGOUT BUTTON
+  // SECURITY INFORMATION
   // ==================================================
 
-  logoutButton: {
+  securityContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 54,
-    borderRadius: 12,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    marginBottom: 10,
   },
 
-  logoutButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#DC2626',
-    marginLeft: 10,
-  },
-
-  logoutHint: {
+  securityText: {
+    flexShrink: 1,
     fontSize: 11,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginTop: 12,
+    color: '#64748B',
+    lineHeight: 17,
+    marginLeft: 7,
   },
+
+
+  // ==================================================
+  // DISABLED BUTTON
+  // ==================================================
 
   disabledButton: {
     opacity: 0.6,
   },
 
+
   // ==================================================
-  // LOADING AND ERROR STATES
+  // LOADING STATE
   // ==================================================
 
   centerContainer: {
@@ -1441,6 +2147,25 @@ switchCompanyText: {
     fontSize: 14,
     color: '#64748B',
     marginTop: 14,
+  },
+
+
+  // ==================================================
+  // ERROR STATE
+  // ==================================================
+
+  errorScrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 30,
+  },
+
+  errorContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 35,
+    marginBottom: 20,
   },
 
   errorIcon: {
@@ -1484,5 +2209,10 @@ switchCompanyText: {
   },
 
 });
+
+
+// ==================================================
+// EXPORT SCREEN
+// ==================================================
 
 export default ProfileScreen;
