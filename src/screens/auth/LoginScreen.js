@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useRef,
+} from 'react';
 
 import {
   View,
@@ -12,12 +16,15 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 
 import Icon from 'react-native-vector-icons/Feather';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useAuth } from '../../context/AuthContext';
+import {SafeAreaView} from 'react-native-safe-area-context';
+
+import {useAuth} from '../../context/AuthContext';
+
 
 // ==================================================
 // LOGIN SCREEN
@@ -34,17 +41,110 @@ const LoginScreen = () => {
     loginLoading: loading,
   } = useAuth();
 
+
   // ==================================================
   // LOCAL STATE
   // ==================================================
 
-  const [selectedRole, setSelectedRole] = useState('employee');
+  const [selectedRole, setSelectedRole] =
+    useState('employee');
 
-  const [username, setUsername] = useState('');
+  const [username, setUsername] =
+    useState('');
 
-  const [password, setPassword] = useState('');
+  const [password, setPassword] =
+    useState('');
 
-  const [showPassword, setShowPassword] = useState(false);
+  const [showPassword, setShowPassword] =
+    useState(false);
+
+  const [keyboardVisible, setKeyboardVisible] =
+    useState(false);
+
+
+  // ==================================================
+  // REFERENCES
+  // ==================================================
+
+  const scrollViewRef = useRef(null);
+
+  const passwordInputRef = useRef(null);
+
+  const passwordFocusedRef = useRef(false);
+
+  const scrollTimeoutRef = useRef(null);
+
+  const loginInProgressRef = useRef(false);
+
+
+  // ==================================================
+  // SCROLL TO PASSWORD FIELD
+  // ==================================================
+
+  const scrollToPassword = () => {
+
+    clearTimeout(scrollTimeoutRef.current);
+
+    scrollTimeoutRef.current = setTimeout(() => {
+
+      scrollViewRef.current?.scrollToEnd({
+        animated: true,
+      });
+
+    }, 150);
+
+  };
+
+
+  // ==================================================
+  // KEYBOARD LISTENERS
+  // ==================================================
+
+  useEffect(() => {
+
+    const showSubscription = Keyboard.addListener(
+      'keyboardDidShow',
+      () => {
+
+        setKeyboardVisible(true);
+
+        if (passwordFocusedRef.current) {
+
+          scrollToPassword();
+
+        }
+
+      },
+    );
+
+    const hideSubscription = Keyboard.addListener(
+      'keyboardDidHide',
+      () => {
+
+        setKeyboardVisible(false);
+
+        clearTimeout(scrollTimeoutRef.current);
+
+        scrollViewRef.current?.scrollTo({
+          y: 0,
+          animated: true,
+        });
+
+      },
+    );
+
+    return () => {
+
+      showSubscription.remove();
+
+      hideSubscription.remove();
+
+      clearTimeout(scrollTimeoutRef.current);
+
+    };
+
+  }, []);
+
 
   // ==================================================
   // LOGIN ROLES
@@ -68,16 +168,28 @@ const LoginScreen = () => {
     },
   ];
 
+
   // ==================================================
   // HANDLE LOGIN
   // ==================================================
 
   const handleLogin = async () => {
-    if (!username.trim() || !password || loading) {
+
+    if (
+      !username.trim() ||
+      !password ||
+      loading ||
+      loginInProgressRef.current
+    ) {
       return;
     }
 
+    loginInProgressRef.current = true;
+
+    Keyboard.dismiss();
+
     try {
+
       await login(
         username.trim(),
         password,
@@ -85,29 +197,44 @@ const LoginScreen = () => {
       );
 
     } catch (error) {
+
       Alert.alert(
         'Login Failed',
-        error?.message || 'Something went wrong',
+        error?.message ||
+          'Something went wrong',
       );
+
+    } finally {
+
+      loginInProgressRef.current = false;
+
     }
+
   };
+
 
   // ==================================================
   // FORGOT PASSWORD
   // ==================================================
 
   const handleForgotPassword = () => {
+
+    Keyboard.dismiss();
+
     Alert.alert(
       'Forgot Password',
       'Password recovery will be available soon.',
     );
+
   };
+
 
   // ==================================================
   // RENDER SCREEN
   // ==================================================
 
   return (
+
     <SafeAreaView style={styles.container}>
 
       <StatusBar
@@ -116,58 +243,85 @@ const LoginScreen = () => {
       />
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.keyboardContainer}
         behavior={
           Platform.OS === 'ios'
             ? 'padding'
-            : undefined
+            : 'height'
         }
-      >
+        keyboardVerticalOffset={0}>
+
         <ScrollView
-          contentContainerStyle={styles.scrollContainer}
+          ref={scrollViewRef}
+          style={styles.scrollView}
+          contentContainerStyle={[
+            styles.scrollContainer,
+
+            keyboardVisible &&
+              styles.keyboardScrollContainer,
+          ]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
-        >
+          bounces={false}>
+
 
           {/* ======================================== */}
           {/* HEADER */}
           {/* ======================================== */}
 
-          <View style={styles.header}>
+          <View
+            style={[
+              styles.header,
+
+              keyboardVisible &&
+                styles.keyboardHeader,
+            ]}>
 
             <View style={styles.logoContainer}>
+
               <Icon
                 name="users"
                 size={30}
                 color="#FFFFFF"
               />
+
             </View>
 
             <Text style={styles.title}>
+
               Welcome Back
+
             </Text>
 
             <Text style={styles.subtitle}>
+
               Sign in to your workspace
+
             </Text>
 
           </View>
+
 
           {/* ======================================== */}
           {/* ROLE SELECTION */}
           {/* ======================================== */}
 
           <Text style={styles.sectionTitle}>
+
             Login as
+
           </Text>
 
           <View style={styles.roleContainer}>
 
             {roles.map(role => {
+
               const isSelected =
                 selectedRole === role.id;
 
               return (
+
                 <TouchableOpacity
                   key={role.id}
                   activeOpacity={0.8}
@@ -177,9 +331,11 @@ const LoginScreen = () => {
                   }
                   style={[
                     styles.roleCard,
-                    isSelected && styles.selectedRole,
-                  ]}
-                >
+
+                    isSelected &&
+                      styles.selectedRole,
+                  ]}>
+
                   <Icon
                     name={role.icon}
                     size={23}
@@ -193,18 +349,23 @@ const LoginScreen = () => {
                   <Text
                     style={[
                       styles.roleText,
+
                       isSelected &&
                         styles.selectedRoleText,
-                    ]}
-                  >
+                    ]}>
+
                     {role.title}
+
                   </Text>
 
                 </TouchableOpacity>
+
               );
+
             })}
 
           </View>
+
 
           {/* ======================================== */}
           {/* USERNAME */}
@@ -213,7 +374,9 @@ const LoginScreen = () => {
           <View style={styles.inputSection}>
 
             <Text style={styles.label}>
+
               UserId or Email
+
             </Text>
 
             <View style={styles.inputContainer}>
@@ -233,11 +396,19 @@ const LoginScreen = () => {
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!loading}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => {
+
+                  passwordInputRef.current?.focus();
+
+                }}
               />
 
             </View>
 
           </View>
+
 
           {/* ======================================== */}
           {/* PASSWORD */}
@@ -246,7 +417,9 @@ const LoginScreen = () => {
           <View style={styles.inputSection}>
 
             <Text style={styles.label}>
+
               Password
+
             </Text>
 
             <View style={styles.inputContainer}>
@@ -258,6 +431,7 @@ const LoginScreen = () => {
               />
 
               <TextInput
+                ref={passwordInputRef}
                 style={styles.input}
                 placeholder="Enter your password"
                 placeholderTextColor="#94A3B8"
@@ -267,14 +441,40 @@ const LoginScreen = () => {
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!loading}
+                returnKeyType="done"
+                onFocus={() => {
+
+                  passwordFocusedRef.current = true;
+
+                  scrollToPassword();
+
+                }}
+                onBlur={() => {
+
+                  passwordFocusedRef.current = false;
+
+                  clearTimeout(
+                    scrollTimeoutRef.current,
+                  );
+
+                }}
+                onSubmitEditing={handleLogin}
               />
 
               <TouchableOpacity
+                style={styles.passwordToggle}
                 disabled={loading}
                 onPress={() =>
-                  setShowPassword(previous => !previous)
+                  setShowPassword(
+                    previous => !previous,
+                  )
                 }
-              >
+                accessibilityLabel={
+                  showPassword
+                    ? 'Hide password'
+                    : 'Show password'
+                }>
+
                 <Icon
                   name={
                     showPassword
@@ -284,11 +484,13 @@ const LoginScreen = () => {
                   size={19}
                   color="#64748B"
                 />
+
               </TouchableOpacity>
 
             </View>
 
           </View>
+
 
           {/* ======================================== */}
           {/* FORGOT PASSWORD */}
@@ -297,12 +499,16 @@ const LoginScreen = () => {
           <TouchableOpacity
             style={styles.forgotContainer}
             onPress={handleForgotPassword}
-            disabled={loading}
-          >
+            disabled={loading}>
+
             <Text style={styles.forgotText}>
+
               Forgot Password?
+
             </Text>
+
           </TouchableOpacity>
+
 
           {/* ======================================== */}
           {/* LOGIN BUTTON */}
@@ -311,6 +517,7 @@ const LoginScreen = () => {
           <TouchableOpacity
             style={[
               styles.loginButton,
+
               (
                 !username.trim() ||
                 !password ||
@@ -323,28 +530,40 @@ const LoginScreen = () => {
               !username.trim() ||
               !password ||
               loading
-            }
-          >
+            }>
+
             {loading ? (
+
               <>
+
                 <ActivityIndicator
                   size="small"
                   color="#FFFFFF"
                 />
 
                 <Text style={styles.loginButtonText}>
+
                   Logging in...
+
                 </Text>
+
               </>
+
             ) : (
+
               <>
+
                 <Text style={styles.loginButtonText}>
+
                   Login as{' '}
+
                   {
                     roles.find(
-                      role => role.id === selectedRole,
+                      role =>
+                        role.id === selectedRole,
                     )?.title
                   }
+
                 </Text>
 
                 <Icon
@@ -352,9 +571,13 @@ const LoginScreen = () => {
                   size={20}
                   color="#FFFFFF"
                 />
+
               </>
+
             )}
+
           </TouchableOpacity>
+
 
           {/* ======================================== */}
           {/* FOOTER */}
@@ -369,7 +592,9 @@ const LoginScreen = () => {
             />
 
             <Text style={styles.footerText}>
+
               Secure Employee Management System
+
             </Text>
 
           </View>
@@ -379,8 +604,11 @@ const LoginScreen = () => {
       </KeyboardAvoidingView>
 
     </SafeAreaView>
+
   );
+
 };
+
 
 // ==================================================
 // STYLES
@@ -388,9 +616,21 @@ const LoginScreen = () => {
 
 const styles = StyleSheet.create({
 
+  // ==================================================
+  // CONTAINER
+  // ==================================================
+
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+
+  keyboardContainer: {
+    flex: 1,
+  },
+
+  scrollView: {
+    flex: 1,
   },
 
   scrollContainer: {
@@ -400,6 +640,13 @@ const styles = StyleSheet.create({
     paddingVertical: 35,
   },
 
+  keyboardScrollContainer: {
+    justifyContent: 'flex-start',
+    paddingTop: 20,
+    paddingBottom: 24,
+  },
+
+
   // ==================================================
   // HEADER
   // ==================================================
@@ -407,6 +654,10 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: 38,
+  },
+
+  keyboardHeader: {
+    marginBottom: 24,
   },
 
   logoContainer: {
@@ -430,6 +681,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 8,
   },
+
 
   // ==================================================
   // ROLE SELECTION
@@ -476,6 +728,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 
+
   // ==================================================
   // INPUT FIELDS
   // ==================================================
@@ -507,7 +760,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
     marginLeft: 12,
+    paddingVertical: 0,
   },
+
+  passwordToggle: {
+    padding: 5,
+  },
+
 
   // ==================================================
   // FORGOT PASSWORD
@@ -524,6 +783,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+
 
   // ==================================================
   // LOGIN BUTTON
@@ -549,6 +809,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
+
   // ==================================================
   // FOOTER
   // ==================================================
@@ -567,5 +828,10 @@ const styles = StyleSheet.create({
   },
 
 });
+
+
+// ==================================================
+// EXPORT SCREEN
+// ==================================================
 
 export default LoginScreen;
