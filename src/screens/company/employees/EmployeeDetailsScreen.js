@@ -1,26 +1,28 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
-const EmployeesScreen = () => {
+const EmployeeDetailsScreen = () => {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Employees</Text>
+      <Text style={styles.title}>
+        Employee Details
+      </Text>
     </View>
   );
 };
 
+export default EmployeeDetailsScreen;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
   },
   title: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '700',
     color: '#0F172A',
   },
 });
-
-export default EmployeesScreen;
