@@ -15,7 +15,7 @@ import {
 
 import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import supabase from '../../config/supabase';
+import { supabase } from '../../config/supabase';
 import { Alert, ActivityIndicator } from 'react-native';
 const LoginScreen = () => {
   const [selectedRole, setSelectedRole] = useState('employee');
@@ -42,18 +42,127 @@ const LoginScreen = () => {
     },
   ];
 
-  const handleLogin = () => {
-    if (!username.trim() || !password.trim()) {
+  const handleLogin = async () => {
+    if (!username.trim() || !password || loading) {
       return;
     }
 
-    console.log({
-      username,
-      password,
-      role: selectedRole,
-    });
+    setLoading(true);
 
-    // Supabase authentication will be added here.
+    let authenticated = false;
+
+    try {
+      // Authenticate with Supabase
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: username.trim(),
+        password: password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      authenticated = true;
+
+      const userId = data.user.id;
+
+      // Fetch user profile
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (profileError || !profile) {
+        throw new Error('User profile not found');
+      }
+
+      // Map UI roles to database roles
+      const roleMapping = {
+        super_admin: 'admin',
+        company_admin: 'company',
+        employee: 'employee',
+      };
+
+      // Validate selected role
+      if (profile.role !== roleMapping[selectedRole]) {
+        throw new Error('Please select the correct login role');
+      }
+
+      // Validate account status
+      if (profile.status !== 'active') {
+        throw new Error('Your account is inactive');
+      }
+
+      // Admin login
+      if (profile.role === 'admin') {
+        Alert.alert('Success', 'Admin login successful');
+      }
+
+      // Company login
+      else if (profile.role === 'company') {
+        const { data: company, error: companyError } = await supabase
+          .from('companies')
+          .select('*')
+          .eq('user_id', userId)
+          .single();
+
+        if (companyError || !company) {
+          throw new Error('Company details not found');
+        }
+
+        if (company.status !== 'active') {
+          throw new Error('Company account is inactive');
+        }
+
+        Alert.alert('Success', 'Company login successful');
+      }
+
+      // Employee login
+      else if (profile.role === 'employee') {
+        const { data: employee, error: employeeError } = await supabase
+          .from('employees')
+          .select('*, company:companies(*)')
+          .eq('user_id', userId)
+          .single();
+
+        if (employeeError || !employee) {
+          throw new Error('Employee details not found');
+        }
+
+        if (employee.status !== 'active') {
+          throw new Error('Employee account is inactive');
+        }
+
+        if (employee.company?.status !== 'active') {
+          throw new Error('Company account is inactive or unavailable');
+        }
+
+        Alert.alert('Success', 'Employee login successful');
+      }
+
+      setPassword('');
+
+    } catch (error) {
+      if (authenticated) {
+        const { error: signOutError } = await supabase.auth.signOut({
+          scope: 'local',
+        });
+
+        if (signOutError) {
+          Alert.alert('Error', 'Unable to clear login session');
+          return;
+        }
+      }
+
+      Alert.alert(
+        'Login Failed',
+        error.message || 'Something went wrong',
+      );
+
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -203,7 +312,7 @@ const LoginScreen = () => {
             style={[
               styles.loginButton,
               (!username.trim() || !password.trim()) &&
-                styles.disabledButton,
+              styles.disabledButton,
             ]}
             activeOpacity={0.85}
             onPress={handleLogin}
