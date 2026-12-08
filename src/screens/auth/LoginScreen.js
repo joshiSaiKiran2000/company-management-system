@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   KeyboardAvoidingView,
   Platform,
@@ -14,7 +13,7 @@ import {
 } from 'react-native';
 
 import Icon from 'react-native-vector-icons/Feather';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 const LoginScreen = () => {
   const [selectedRole, setSelectedRole] = useState('employee');
   const [username, setUsername] = useState('');
