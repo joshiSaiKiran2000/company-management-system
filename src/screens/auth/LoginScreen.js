@@ -124,14 +124,30 @@ const LoginScreen = () => {
           .single();
 
         if (companyError || !company) {
-          throw new Error('Company details not found');
+          throw new Error(
+            'Company account is inactive or unavailable',
+          );
         }
 
         if (company.status !== 'active') {
           throw new Error('Company account is inactive');
         }
 
-        Alert.alert('Success', 'Company login successful');
+        setPassword('');
+
+        navigation.reset({
+          index: 0,
+          routes: [
+            {
+              name: 'Company',
+              params: {
+                screen: 'Dashboard',
+              },
+            },
+          ],
+        });
+
+        return;
       }
 
       // Employee login
