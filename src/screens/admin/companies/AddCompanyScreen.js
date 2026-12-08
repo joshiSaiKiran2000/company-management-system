@@ -19,7 +19,7 @@ import {
 import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
-
+import { createCompany } from '../../../services/companyService';
 const COLORS = [
     '#2563EB',
     '#0D9488',
