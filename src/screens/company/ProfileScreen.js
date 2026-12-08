@@ -33,16 +33,18 @@ import AddCompanyAccountModal from '../../components/AddCompanyAccountModal';
 
 
 // ==================================================
-// DEFAULT COMPANY COLORS
+// DEFAULT COLORS
 // ==================================================
 
 const DEFAULT_PRIMARY_COLOR = '#2563EB';
 
 const DEFAULT_SECONDARY_COLOR = '#0F172A';
 
+const WHITE = '#FFFFFF';
+
 
 // ==================================================
-// VALIDATE HEX COLOR
+// COLOR HELPERS
 // ==================================================
 
 const getValidColor = (color, fallback) => {
@@ -52,11 +54,8 @@ const getValidColor = (color, fallback) => {
 };
 
 
-// ==================================================
-// GET CONTRAST COLOR
-// ==================================================
-
 const getContrastColor = hex => {
+
   const rgb = hex
     .slice(1)
     .match(/.{2}/g)
@@ -64,7 +63,10 @@ const getContrastColor = hex => {
     .map(value =>
       value <= 0.04045
         ? value / 12.92
-        : Math.pow((value + 0.055) / 1.055, 2.4),
+        : Math.pow(
+            (value + 0.055) / 1.055,
+            2.4,
+          ),
     );
 
   const luminance =
@@ -75,6 +77,198 @@ const getContrastColor = hex => {
   return luminance > 0.179
     ? '#000000'
     : '#FFFFFF';
+
+};
+
+
+// ==================================================
+// BLEND TWO COLORS
+// ==================================================
+
+const blendColors = (first, second, amount) => {
+
+  const ratio = Math.max(
+    0,
+    Math.min(1, amount),
+  );
+
+  const firstRGB = first
+    .slice(1)
+    .match(/.{2}/g)
+    .map(value => parseInt(value, 16));
+
+  const secondRGB = second
+    .slice(1)
+    .match(/.{2}/g)
+    .map(value => parseInt(value, 16));
+
+  const result = firstRGB.map(
+    (value, index) =>
+      Math.round(
+        value +
+          (secondRGB[index] - value) *
+            ratio,
+      )
+        .toString(16)
+        .padStart(2, '0'),
+  );
+
+  return `#${result.join('')}`;
+
+};
+
+
+// ==================================================
+// CREATE COMPANY THEME
+// ==================================================
+
+const createTheme = company => {
+
+  const primary = getValidColor(
+    company?.primary_color,
+    DEFAULT_PRIMARY_COLOR,
+  );
+
+  const secondary = getValidColor(
+    company?.secondary_color,
+    DEFAULT_SECONDARY_COLOR,
+  );
+
+  const text =
+    getContrastColor(secondary) === WHITE
+      ? secondary
+      : blendColors(secondary, '#000000', 0.75);
+
+  const accent =
+    getContrastColor(primary) === WHITE
+      ? primary
+      : blendColors(primary, '#000000', 0.5);
+
+  return {
+    primary,
+    secondary,
+
+    white: WHITE,
+
+    text,
+
+    accent,
+
+    primaryText: getContrastColor(primary),
+
+    secondaryText: getContrastColor(secondary),
+
+    background: blendColors(
+      primary,
+      WHITE,
+      0.97,
+    ),
+
+    primaryLight: blendColors(
+      primary,
+      WHITE,
+      0.92,
+    ),
+
+    secondaryLight: blendColors(
+      secondary,
+      WHITE,
+      0.94,
+    ),
+
+    muted: blendColors(
+      text,
+      WHITE,
+      0.36,
+    ),
+
+    border: blendColors(
+      secondary,
+      WHITE,
+      0.88,
+    ),
+
+    divider: blendColors(
+      secondary,
+      WHITE,
+      0.94,
+    ),
+
+    coverAccent: blendColors(
+      secondary,
+      primary,
+      0.65,
+    ),
+  };
+
+};
+
+
+// ==================================================
+// HELPER FUNCTIONS
+// ==================================================
+
+const getInitials = name => {
+
+  return (name || 'Company')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(word => word.charAt(0))
+    .join('')
+    .toUpperCase();
+
+};
+
+
+const formatDate = date => {
+
+  if (!date) {
+    return 'Not available';
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return 'Not available';
+  }
+
+  return parsedDate.toLocaleDateString(
+    'en-IN',
+    {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    },
+  );
+
+};
+
+
+const formatDateTime = date => {
+
+  if (!date) {
+    return 'Not available';
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return 'Not available';
+  }
+
+  return parsedDate.toLocaleString(
+    'en-IN',
+    {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    },
+  );
+
 };
 
 
@@ -90,18 +284,23 @@ const ProfileScreen = () => {
 
   const {
     user,
+
     company: authenticatedCompany,
 
     logout,
-    logoutLoading: loggingOut,
+
+    logoutLoading,
 
     logoutAllAccounts,
+
     logoutAllLoading,
 
     savedCompanies = [],
+
     activeCompanyId,
 
     switchingCompany,
+
     addingCompany,
 
     authenticationBusy,
@@ -109,7 +308,7 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // LOCAL STATE
+  // LOCAL STATES
   // ==================================================
 
   const [company, setCompany] =
@@ -127,11 +326,6 @@ const ProfileScreen = () => {
   const [error, setError] =
     useState('');
 
-
-  // ==================================================
-  // MODAL STATES
-  // ==================================================
-
   const [activeModal, setActiveModal] =
     useState(null);
 
@@ -148,16 +342,11 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // CURRENT COMPANY ID
+  // CURRENT COMPANY
   // ==================================================
 
   const currentCompanyId =
     authenticatedCompany?.id;
-
-
-  // ==================================================
-  // PREVENT DISPLAYING PREVIOUS COMPANY DATA
-  // ==================================================
 
   const currentCompany =
     company?.id === currentCompanyId
@@ -166,20 +355,32 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // BUSY STATUS
+  // DYNAMIC THEME
   // ==================================================
 
-  const isBusy = Boolean(
-    authenticationBusy ||
-    loggingOut ||
-    logoutAllLoading ||
-    switchingCompany ||
-    addingCompany
+  const theme = createTheme(
+    currentCompany || authenticatedCompany,
   );
 
 
   // ==================================================
-  // SAVED COMPANY COUNT
+  // ACCOUNT STATUS
+  // ==================================================
+
+  const isActive =
+    currentCompany?.status === 'active';
+
+  const isBusy = Boolean(
+    authenticationBusy ||
+      logoutLoading ||
+      logoutAllLoading ||
+      switchingCompany ||
+      addingCompany,
+  );
+
+
+  // ==================================================
+  // SAVED COMPANY ACCOUNTS
   // ==================================================
 
   const savedCompanyCount =
@@ -191,30 +392,6 @@ const ProfileScreen = () => {
         account.companyId !==
         (activeCompanyId || currentCompanyId),
     ).length;
-
-
-  // ==================================================
-  // DYNAMIC COMPANY COLORS
-  // ==================================================
-
-  const primaryColor = getValidColor(
-    currentCompany?.primary_color,
-    DEFAULT_PRIMARY_COLOR,
-  );
-
-  const secondaryColor = getValidColor(
-    currentCompany?.secondary_color,
-    DEFAULT_SECONDARY_COLOR,
-  );
-
-  const secondaryTextColor =
-    getContrastColor(secondaryColor);
-
-  const primaryTextColor =
-    getContrastColor(primaryColor);
-
-  const isActive =
-    currentCompany?.status === 'active';
 
 
   // ==================================================
@@ -250,8 +427,8 @@ const ProfileScreen = () => {
         return;
       }
 
-      // Prevent another company's data from
-      // being displayed in the current session.
+      // Verify that the profile belongs to
+      // the currently authenticated company.
 
       if (
         !data ||
@@ -319,8 +496,6 @@ const ProfileScreen = () => {
 
         focusedRef.current = false;
 
-        // Invalidate outstanding profile requests.
-
         requestIdRef.current += 1;
 
       };
@@ -337,7 +512,8 @@ const ProfileScreen = () => {
 
     if (
       isBusy ||
-      refreshing
+      refreshing ||
+      loading
     ) {
       return;
     }
@@ -367,92 +543,6 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // GET COMPANY INITIALS
-  // ==================================================
-
-  const getInitials = name => {
-
-    return (name || 'Company')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map(word => word.charAt(0))
-      .join('')
-      .toUpperCase();
-
-  };
-
-
-  // ==================================================
-  // FORMAT DATE
-  // ==================================================
-
-  const formatDate = date => {
-
-    if (!date) {
-      return 'Not available';
-    }
-
-    const parsedDate =
-      new Date(date);
-
-    if (
-      Number.isNaN(
-        parsedDate.getTime(),
-      )
-    ) {
-      return 'Not available';
-    }
-
-    return parsedDate.toLocaleDateString(
-      'en-IN',
-      {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-      },
-    );
-
-  };
-
-
-  // ==================================================
-  // FORMAT DATE AND TIME
-  // ==================================================
-
-  const formatDateTime = date => {
-
-    if (!date) {
-      return 'Not available';
-    }
-
-    const parsedDate =
-      new Date(date);
-
-    if (
-      Number.isNaN(
-        parsedDate.getTime(),
-      )
-    ) {
-      return 'Not available';
-    }
-
-    return parsedDate.toLocaleString(
-      'en-IN',
-      {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      },
-    );
-
-  };
-
-
-  // ==================================================
   // OPEN SWITCH COMPANY MODAL
   // ==================================================
 
@@ -471,7 +561,7 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // CLOSE ACCOUNT MODALS
+  // CLOSE MODALS
   // ==================================================
 
   const handleCloseModal = () => {
@@ -497,7 +587,7 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // BACK TO SWITCH COMPANY MODAL
+  // RETURN TO SAVED COMPANIES
   // ==================================================
 
   const handleBackToSavedCompanies = () => {
@@ -530,22 +620,17 @@ const ProfileScreen = () => {
 
     try {
 
-      // AuthContext handles:
-      //
-      // 1. Logout current company.
-      // 2. Remove its saved session.
-      // 3. Activate another valid saved company.
-      // 4. Reset navigation.
-      // 5. Return to login if no account remains.
-
       const result =
         await logout();
 
-      if (result?.failedRevocations > 0) {
+      if (
+        result?.serverRevoked === false ||
+        result?.failedRevocations > 0
+      ) {
 
         Alert.alert(
           'Logout Notice',
-          'The account was removed locally, but its remote session could not be revoked.',
+          'The account was removed from this device, but its remote session could not be revoked.',
         );
 
       }
@@ -587,10 +672,8 @@ const ProfileScreen = () => {
 
     const message =
       otherCompanyCount > 0
-
-        ? `Are you sure you want to logout from ${companyName}?\n\nThis account will be removed from your saved companies. Another valid saved company will be activated automatically.`
-
-        : `Are you sure you want to logout from ${companyName}?\n\nYou will be returned to the login screen if no other valid saved account is available.`;
+        ? `Are you sure you want to logout from ${companyName}?\n\nThis account will be removed and another valid saved company will be activated automatically.`
+        : `Are you sure you want to logout from ${companyName}?\n\nYou will be returned to the login screen if no other valid account is available.`;
 
     Alert.alert(
       'Logout Current Company',
@@ -615,7 +698,7 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // LOGOUT ALL COMPANY ACCOUNTS
+  // LOGOUT ALL ACCOUNTS
   // ==================================================
 
   const performLogoutAll = async () => {
@@ -633,14 +716,6 @@ const ProfileScreen = () => {
 
     try {
 
-      // AuthContext handles:
-      //
-      // 1. Attempt to revoke saved sessions.
-      // 2. Clear all locally saved credentials.
-      // 3. Clear active company information.
-      // 4. Reset authentication state.
-      // 5. Return to LoginScreen.
-
       const result =
         await logoutAllAccounts();
 
@@ -648,7 +723,7 @@ const ProfileScreen = () => {
 
         Alert.alert(
           'Logout Notice',
-          'Saved accounts were removed from this device, but some remote sessions could not be revoked. This may happen when the network is unavailable.',
+          'All saved accounts were removed from this device, but some remote sessions could not be revoked.',
         );
 
       }
@@ -658,7 +733,7 @@ const ProfileScreen = () => {
       Alert.alert(
         'Logout Failed',
         err?.message ||
-          'Unable to logout all accounts. Please try again.',
+          'Unable to logout all accounts.',
       );
 
     } finally {
@@ -685,7 +760,7 @@ const ProfileScreen = () => {
 
     Alert.alert(
       'Logout All Accounts',
-      'Are you sure you want to logout from all company accounts?\n\nAll saved company sessions on this device will be removed. You will need to login again to access your companies.',
+      'Are you sure you want to logout from all company accounts?\n\nAll saved company sessions on this device will be removed. You will need to login again.',
       [
         {
           text: 'Cancel',
@@ -706,75 +781,127 @@ const ProfileScreen = () => {
 
 
   // ==================================================
-  // RENDER ACCOUNT MANAGEMENT
+  // RENDER LOGOUT BUTTONS
   // ==================================================
 
-  const renderAccountManagement = () => (
+  const renderLogoutActions = () => (
 
-    <View style={styles.section}>
+    <View style={styles.logoutContainer}>
 
-      <SectionHeader
-        icon="settings"
-        title="Account Management"
-        subtitle="Manage your saved company accounts"
-        primaryColor={primaryColor}
-        primaryTextColor={primaryTextColor}
-      />
-
-
-      {/* SWITCH COMPANY */}
-
-      <AccountActionRow
-        icon="repeat"
-        title="Switch Company"
-        subtitle={
-          `${savedCompanyCount} saved company ${
-            savedCompanyCount === 1
-              ? 'account'
-              : 'accounts'
-          }`
-        }
-        color={primaryColor}
-        iconBackground="#EFF6FF"
-        onPress={handleSwitchCompany}
-        disabled={isBusy}
-        loading={switchingCompany}
-      />
-
-
-      {/* LOGOUT CURRENT COMPANY */}
-
-      <AccountActionRow
+      <ActionButton
+        title="Logout current company"
         icon="log-out"
-        title="Logout"
-        subtitle={
-          otherCompanyCount > 0
-            ? 'Sign out and activate another saved company'
-            : 'Sign out of the current company'
-        }
-        color="#DC2626"
-        iconBackground="#FEF2F2"
+        backgroundColor={theme.white}
+        textColor={theme.accent}
+        borderColor={theme.primary}
         onPress={handleLogout}
         disabled={isBusy}
-        loading={loggingOut}
+        loading={logoutLoading}
       />
 
-
-      {/* LOGOUT ALL ACCOUNTS */}
-
-      <AccountActionRow
+      <ActionButton
+        title="Logout all accounts"
         icon="power"
-        title="Logout All Accounts"
-        subtitle="Remove all saved company sessions"
-        color="#DC2626"
-        iconBackground="#FEF2F2"
+        backgroundColor={theme.secondary}
+        textColor={theme.secondaryText}
+        borderColor={theme.secondary}
         onPress={handleLogoutAll}
         disabled={isBusy}
         loading={logoutAllLoading}
-        last
       />
 
     </View>
+
+  );
+
+
+  // ==================================================
+  // RENDER SWITCH COMPANY BUTTON
+  // ==================================================
+
+  const renderSwitchCompany = () => (
+
+    <TouchableOpacity
+      style={[
+        styles.switchButton,
+        {
+          backgroundColor: theme.primary,
+        },
+        isBusy && styles.disabledButton,
+      ]}
+      activeOpacity={0.85}
+      onPress={handleSwitchCompany}
+      disabled={isBusy}
+      accessibilityRole="button"
+      accessibilityLabel="Switch company">
+
+      <View
+        style={[
+          styles.switchIcon,
+          {
+            backgroundColor:
+              theme.primaryText + '20',
+          },
+        ]}>
+
+        <Icon
+          name="repeat"
+          size={21}
+          color={theme.primaryText}
+        />
+
+      </View>
+
+      <View style={styles.switchContent}>
+
+        <Text
+          style={[
+            styles.switchTitle,
+            {
+              color: theme.primaryText,
+            },
+          ]}>
+
+          Switch Company
+
+        </Text>
+
+        <Text
+          style={[
+            styles.switchSubtitle,
+            {
+              color: theme.primaryText,
+            },
+          ]}>
+
+          {savedCompanyCount} saved company{' '}
+
+          {savedCompanyCount === 1
+            ? 'account'
+            : 'accounts'}
+
+        </Text>
+
+      </View>
+
+      {switchingCompany ? (
+
+        <ActivityIndicator
+          size="small"
+          color={theme.primaryText}
+        />
+
+      ) : (
+
+        <Icon
+          name="chevron-right"
+          size={21}
+          color={theme.primaryText}
+        />
+
+      )}
+
+    </TouchableOpacity>
 
   );
 
@@ -786,57 +913,85 @@ const ProfileScreen = () => {
   return (
 
     <SafeAreaView
-      style={styles.container}
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.background,
+        },
+      ]}
       edges={['top', 'left', 'right']}>
 
       <StatusBar
         barStyle="dark-content"
-        backgroundColor="#F8FAFC"
+        backgroundColor={theme.background}
       />
 
 
       {/* ============================================ */}
-      {/* HEADER */}
+      {/* SCREEN HEADER */}
       {/* ============================================ */}
 
       <View style={styles.header}>
 
         <View style={styles.headerContent}>
 
-          <Text style={styles.headerTitle}>
-            Profile
+          <Text
+            style={[
+              styles.headerTitle,
+              {
+                color: theme.text,
+              },
+            ]}>
+
+            My Profile
+
           </Text>
 
-          <Text style={styles.headerSubtitle}>
-            Manage your company account
+          <Text
+            style={[
+              styles.headerSubtitle,
+              {
+                color: theme.muted,
+              },
+            ]}>
+
+            Manage your company workspace
+
           </Text>
 
         </View>
 
         <TouchableOpacity
           style={[
-            styles.headerLogoutButton,
-            isBusy && styles.disabledButton,
+            styles.refreshButton,
+            {
+              backgroundColor: theme.white,
+              borderColor: theme.border,
+            },
           ]}
-          onPress={handleLogout}
-          disabled={isBusy}
+          onPress={handleRefresh}
+          disabled={
+            isBusy ||
+            loading ||
+            refreshing
+          }
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Logout current company">
+          accessibilityLabel="Refresh profile">
 
-          {loggingOut ? (
+          {refreshing ? (
 
             <ActivityIndicator
               size="small"
-              color="#DC2626"
+              color={theme.accent}
             />
 
           ) : (
 
             <Icon
-              name="log-out"
-              size={21}
-              color="#DC2626"
+              name="refresh-cw"
+              size={19}
+              color={theme.accent}
             />
 
           )}
@@ -854,13 +1009,44 @@ const ProfileScreen = () => {
 
         <View style={styles.centerContainer}>
 
-          <ActivityIndicator
-            size="large"
-            color={primaryColor}
-          />
+          <View
+            style={[
+              styles.stateIcon,
+              {
+                backgroundColor:
+                  theme.primaryLight,
+              },
+            ]}>
 
-          <Text style={styles.loadingText}>
-            Loading company profile...
+            <ActivityIndicator
+              size="large"
+              color={theme.accent}
+            />
+
+          </View>
+
+          <Text
+            style={[
+              styles.stateTitle,
+              {
+                color: theme.text,
+              },
+            ]}>
+
+            Loading profile
+
+          </Text>
+
+          <Text
+            style={[
+              styles.stateDescription,
+              {
+                color: theme.muted,
+              },
+            ]}>
+
+            Getting your company information...
+
           </Text>
 
         </View>
@@ -873,31 +1059,52 @@ const ProfileScreen = () => {
         /* ========================================== */
 
         <ScrollView
-          showsVerticalScrollIndicator={false}
           contentContainerStyle={
             styles.errorScrollContent
-          }>
+          }
+          showsVerticalScrollIndicator={false}>
 
           <View style={styles.errorContainer}>
 
-            <View style={styles.errorIcon}>
+            <View
+              style={[
+                styles.stateIcon,
+                {
+                  backgroundColor:
+                    theme.primaryLight,
+                },
+              ]}>
 
               <Icon
                 name="alert-circle"
                 size={32}
-                color="#DC2626"
+                color={theme.accent}
               />
 
             </View>
 
-            <Text style={styles.errorTitle}>
+            <Text
+              style={[
+                styles.stateTitle,
+                {
+                  color: theme.text,
+                },
+              ]}>
+
               Unable to load profile
+
             </Text>
 
-            <Text style={styles.errorDescription}>
+            <Text
+              style={[
+                styles.stateDescription,
+                {
+                  color: theme.muted,
+                },
+              ]}>
 
               {error ||
-                'Company profile not found'}
+                'Company profile not found.'}
 
             </Text>
 
@@ -906,10 +1113,8 @@ const ProfileScreen = () => {
                 styles.retryButton,
                 {
                   backgroundColor:
-                    primaryColor,
+                    theme.primary,
                 },
-                isBusy &&
-                  styles.disabledButton,
               ]}
               onPress={handleRetry}
               disabled={isBusy}
@@ -918,7 +1123,7 @@ const ProfileScreen = () => {
               <Icon
                 name="refresh-cw"
                 size={17}
-                color={primaryTextColor}
+                color={theme.primaryText}
               />
 
               <Text
@@ -926,11 +1131,11 @@ const ProfileScreen = () => {
                   styles.retryButtonText,
                   {
                     color:
-                      primaryTextColor,
+                      theme.primaryText,
                   },
                 ]}>
 
-                Try Again
+                Try again
 
               </Text>
 
@@ -938,174 +1143,315 @@ const ProfileScreen = () => {
 
           </View>
 
-          {/* Keep account management accessible
-              even when profile loading fails. */}
+          {renderSwitchCompany()}
 
-          {renderAccountManagement()}
+          {renderLogoutActions()}
 
         </ScrollView>
 
       ) : (
 
+
+        /* ========================================== */
+        /* PROFILE CONTENT */
+        /* ========================================== */
+
         <ScrollView
-          showsVerticalScrollIndicator={false}
+          style={styles.scrollView}
           contentContainerStyle={
             styles.scrollContent
           }
+          showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              colors={[primaryColor]}
-              tintColor={primaryColor}
+              colors={[theme.primary]}
+              tintColor={theme.primary}
               enabled={!isBusy}
             />
           }>
 
 
           {/* ======================================== */}
-          {/* COMPANY PROFILE CARD */}
+          {/* PREMIUM COMPANY PROFILE CARD */}
           {/* ======================================== */}
 
           <View
             style={[
               styles.profileCard,
               {
-                backgroundColor:
-                  secondaryColor,
+                backgroundColor: theme.white,
+                borderColor: theme.border,
               },
             ]}>
 
-            <View style={styles.companyLogo}>
 
-              {currentCompany.logo_url &&
-              !imageError ? (
-
-                <Image
-                  source={{
-                    uri: currentCompany.logo_url,
-                  }}
-                  style={styles.logoImage}
-                  resizeMode="contain"
-                  onError={() =>
-                    setImageError(true)
-                  }
-                />
-
-              ) : (
-
-                <Text
-                  style={
-                    styles.companyInitials
-                  }>
-
-                  {getInitials(
-                    currentCompany.company_name,
-                  )}
-
-                </Text>
-
-              )}
-
-            </View>
-
-
-            {/* COMPANY NAME */}
-
-            <Text
-              style={[
-                styles.companyName,
-                {
-                  color:
-                    secondaryTextColor,
-                },
-              ]}>
-
-              {currentCompany.company_name}
-
-            </Text>
-
-
-            {/* COMPANY CODE */}
-
-            <Text
-              style={[
-                styles.companyCode,
-                {
-                  color:
-                    secondaryTextColor,
-                },
-              ]}>
-
-              {currentCompany.company_code}
-
-            </Text>
-
-
-            {/* ACCOUNT ROLE */}
-
-            <View style={styles.roleContainer}>
-
-              <Icon
-                name="shield"
-                size={15}
-                color={secondaryTextColor}
-              />
-
-              <Text
-                style={[
-                  styles.roleText,
-                  {
-                    color:
-                      secondaryTextColor,
-                  },
-                ]}>
-
-                Company Admin
-
-              </Text>
-
-            </View>
-
-
-            {/* COMPANY STATUS */}
+            {/* ====================================== */}
+            {/* COMPANY COVER */}
+            {/* ====================================== */}
 
             <View
               style={[
-                styles.statusBadge,
-
-                isActive
-                  ? styles.activeBadge
-                  : styles.inactiveBadge,
+                styles.profileCover,
+                {
+                  backgroundColor:
+                    theme.primary,
+                },
               ]}>
 
+
+              {/* TWO-TONE DECORATIVE COVER */}
+
               <View
+                pointerEvents="none"
                 style={[
-                  styles.statusDot,
+                  styles.coverShape,
                   {
                     backgroundColor:
-                      isActive
-                        ? '#16A34A'
-                        : '#DC2626',
+                      theme.coverAccent,
                   },
                 ]}
               />
 
-              <Text
+
+              {/* DECORATIVE CIRCLES */}
+
+              {[90, 140, 190, 240].map(
+                (size, index) => (
+
+                  <View
+                    key={size}
+                    pointerEvents="none"
+                    style={[
+                      styles.coverCircle,
+                      {
+                        width: size,
+                        height: size,
+                        borderRadius: size / 2,
+                        top: -(size / 2) + 10,
+                        right: -(size / 2) + 20,
+                        borderColor:
+                          theme.secondaryText +
+                          '25',
+                      },
+                    ]}
+                  />
+
+                ),
+              )}
+
+
+              {/* COVER CONTENT */}
+
+              <View style={styles.coverTopRow}>
+
+                <View style={styles.workspaceLabel}>
+
+                  <Icon
+                    name="briefcase"
+                    size={13}
+                    color={theme.secondaryText}
+                  />
+
+                  <Text
+                    style={[
+                      styles.coverLabel,
+                      {
+                        color:
+                          theme.secondaryText,
+                      },
+                    ]}>
+
+                    COMPANY WORKSPACE
+
+                  </Text>
+
+                </View>
+
+
+                {/* ACCOUNT STATUS */}
+
+                <View
+                  style={[
+                    styles.statusBadge,
+                    {
+                      backgroundColor:
+                        theme.secondaryText +
+                        '20',
+                    },
+                  ]}>
+
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {
+                        backgroundColor:
+                          theme.secondaryText,
+                        opacity: isActive
+                          ? 1
+                          : 0.5,
+                      },
+                    ]}
+                  />
+
+                  <Text
+                    style={[
+                      styles.statusText,
+                      {
+                        color:
+                          theme.secondaryText,
+                      },
+                    ]}>
+
+                    {isActive
+                      ? 'Active'
+                      : 'Inactive'}
+
+                  </Text>
+
+                </View>
+
+              </View>
+
+            </View>
+
+
+            {/* ====================================== */}
+            {/* OVERLAPPING COMPANY LOGO */}
+            {/* ====================================== */}
+
+            <View style={styles.logoPosition}>
+
+              <View
                 style={[
-                  styles.statusBadgeText,
+                  styles.logoOuter,
                   {
-                    color: isActive
-                      ? '#15803D'
-                      : '#DC2626',
+                    backgroundColor:
+                      theme.white,
                   },
                 ]}>
 
-                {isActive
-                  ? 'Active'
-                  : 'Inactive'}
+                <View
+                  style={[
+                    styles.logoInner,
+                    {
+                      backgroundColor:
+                        theme.primaryLight,
+                    },
+                  ]}>
+
+                  {currentCompany.logo_url &&
+                  !imageError ? (
+
+                    <Image
+                      source={{
+                        uri: currentCompany.logo_url,
+                      }}
+                      style={styles.logoImage}
+                      resizeMode="contain"
+                      onError={() =>
+                        setImageError(true)
+                      }
+                    />
+
+                  ) : (
+
+                    <Text
+                      style={[
+                        styles.companyInitials,
+                        {
+                          color: theme.accent,
+                        },
+                      ]}>
+
+                      {getInitials(
+                        currentCompany.company_name,
+                      )}
+
+                    </Text>
+
+                  )}
+
+                </View>
+
+              </View>
+
+            </View>
+
+
+            {/* ====================================== */}
+            {/* COMPANY IDENTITY */}
+            {/* ====================================== */}
+
+            <View style={styles.identityContainer}>
+
+              <Text
+                style={[
+                  styles.companyName,
+                  {
+                    color: theme.text,
+                  },
+                ]}>
+
+                {currentCompany.company_name}
 
               </Text>
+
+              <Text
+                style={[
+                  styles.companyCode,
+                  {
+                    color: theme.muted,
+                  },
+                ]}>
+
+                {currentCompany.company_code}
+
+              </Text>
+
+
+              {/* COMPANY ADMIN ROLE */}
+
+              <View
+                style={[
+                  styles.roleBadge,
+                  {
+                    backgroundColor:
+                      theme.primaryLight,
+                  },
+                ]}>
+
+                <Icon
+                  name="shield"
+                  size={13}
+                  color={theme.accent}
+                />
+
+                <Text
+                  style={[
+                    styles.roleText,
+                    {
+                      color: theme.accent,
+                    },
+                  ]}>
+
+                  Company Administrator
+
+                </Text>
+
+              </View>
+
+            </View>
+
+
+            {/* ====================================== */}
+            {/* SWITCH COMPANY BUTTON */}
+            {/* ====================================== */}
+
+            <View style={styles.profileCardBottom}>
+
+              {renderSwitchCompany()}
 
             </View>
 
@@ -1116,54 +1462,63 @@ const ProfileScreen = () => {
           {/* COMPANY INFORMATION */}
           {/* ======================================== */}
 
-          <View style={styles.section}>
+          <SectionHeading
+            title="Company information"
+            theme={theme}
+          />
 
-            <SectionHeader
+          <View
+            style={[
+              styles.informationCard,
+              {
+                backgroundColor: theme.white,
+                borderColor: theme.border,
+              },
+            ]}>
+
+            <InformationRow
               icon="briefcase"
-              title="Company Information"
-              subtitle="Registered company details"
-              primaryColor={primaryColor}
-              primaryTextColor={primaryTextColor}
+              label="Company name"
+              value={
+                currentCompany.company_name
+              }
+              theme={theme}
             />
 
-            <DetailRow
+            <InformationRow
               icon="hash"
               label="Company ID"
               value={
                 currentCompany.company_code
               }
+              theme={theme}
             />
 
-            <DetailRow
-              icon="briefcase"
-              label="Company Name"
-              value={
-                currentCompany.company_name
-              }
-            />
-
-            <DetailRow
+            <InformationRow
               icon="phone"
-              label="Phone Number"
+              label="Phone number"
               value={
                 currentCompany.phone_number
               }
+              theme={theme}
             />
 
-            <DetailRow
+            <InformationRow
               icon="map-pin"
-              label="Address"
+              label="Office address"
               value={
                 currentCompany.address
               }
+              theme={theme}
             />
 
-            <DetailRow
+            <InformationRow
               icon="calendar"
-              label="Registered On"
+              label="Registered on"
               value={formatDate(
                 currentCompany.created_at,
               )}
+              theme={theme}
               last
             />
 
@@ -1174,108 +1529,75 @@ const ProfileScreen = () => {
           {/* COMPANY BRANDING */}
           {/* ======================================== */}
 
-          <View style={styles.section}>
+          <SectionHeading
+            title="Company branding"
+            theme={theme}
+          />
 
-            <SectionHeader
-              icon="droplet"
-              title="Company Branding"
-              subtitle="Your company theme colors"
-              primaryColor={primaryColor}
-              primaryTextColor={primaryTextColor}
-            />
+          <View
+            style={[
+              styles.brandingCard,
+              {
+                backgroundColor: theme.white,
+                borderColor: theme.border,
+              },
+            ]}>
 
-            <View style={styles.colorsRow}>
+            <View style={styles.brandingColors}>
 
-              <ColorCard
-                title="Primary Color"
-                color={primaryColor}
+              <ColorItem
+                title="Primary color"
+                color={theme.primary}
+                theme={theme}
               />
 
-              <View style={styles.colorSpacing} />
+              <View
+                style={[
+                  styles.brandingVerticalDivider,
+                  {
+                    backgroundColor:
+                      theme.divider,
+                  },
+                ]}
+              />
 
-              <ColorCard
-                title="Secondary Color"
-                color={secondaryColor}
+              <ColorItem
+                title="Secondary color"
+                color={theme.secondary}
+                theme={theme}
               />
 
             </View>
 
+            <View
+              style={[
+                styles.brandingDivider,
+                {
+                  backgroundColor:
+                    theme.divider,
+                },
+              ]}
+            />
 
-            {/* ====================================== */}
-            {/* THEME PREVIEW */}
-            {/* ====================================== */}
+            <View style={styles.brandingFooter}>
 
-            <Text style={styles.previewTitle}>
-              Theme Preview
-            </Text>
+              <Icon
+                name="lock"
+                size={14}
+                color={theme.accent}
+              />
 
-            <View style={styles.themePreview}>
-
-              <View
+              <Text
                 style={[
-                  styles.previewHeader,
+                  styles.brandingFooterText,
                   {
-                    backgroundColor:
-                      secondaryColor,
+                    color: theme.muted,
                   },
                 ]}>
 
-                <Icon
-                  name="briefcase"
-                  size={18}
-                  color={secondaryTextColor}
-                />
+                Branding managed by Super Admin
 
-                <Text
-                  style={[
-                    styles.previewHeaderText,
-                    {
-                      color:
-                        secondaryTextColor,
-                    },
-                  ]}
-                  numberOfLines={1}>
-
-                  {currentCompany.company_name}
-
-                </Text>
-
-              </View>
-
-              <View style={styles.previewBody}>
-
-                <Text
-                  style={styles.previewBodyText}>
-
-                  Your company workspace
-
-                </Text>
-
-                <View
-                  style={[
-                    styles.previewButton,
-                    {
-                      backgroundColor:
-                        primaryColor,
-                    },
-                  ]}>
-
-                  <Text
-                    style={[
-                      styles.previewButtonText,
-                      {
-                        color:
-                          primaryTextColor,
-                      },
-                    ]}>
-
-                    Primary Button
-
-                  </Text>
-
-                </View>
-
-              </View>
+              </Text>
 
             </View>
 
@@ -1283,56 +1605,50 @@ const ProfileScreen = () => {
 
 
           {/* ======================================== */}
-          {/* ACCOUNT INFORMATION */}
+          {/* ACCOUNT AND SECURITY */}
           {/* ======================================== */}
 
-          <View style={styles.section}>
+          <SectionHeading
+            title="Account & security"
+            theme={theme}
+          />
 
-            <SectionHeader
-              icon="shield"
-              title="Account Information"
-              subtitle="Login and account details"
-              primaryColor={primaryColor}
-              primaryTextColor={primaryTextColor}
-            />
+          <View
+            style={[
+              styles.informationCard,
+              {
+                backgroundColor: theme.white,
+                borderColor: theme.border,
+              },
+            ]}>
 
-            <DetailRow
+            <InformationRow
               icon="mail"
-              label="Email Address"
-              value={
-                user?.email ||
-                currentCompany.email
-              }
+              label="Email address"
+              value={user?.email}
+              theme={theme}
             />
 
-            <DetailRow
-              icon="user"
-              label="Account Role"
-              value="Company Admin"
-            />
-
-            <DetailRow
-              icon="activity"
-              label="Company Status"
-              value={
-                isActive
-                  ? 'Active'
-                  : 'Inactive'
-              }
-              valueColor={
-                isActive
-                  ? '#15803D'
-                  : '#DC2626'
-              }
-            />
-
-            <DetailRow
+            <InformationRow
               icon="clock"
-              label="Last Login"
+              label="Last login"
               value={formatDateTime(
-                user?.last_sign_in_at ||
-                  currentCompany.last_sign_in_at,
+                user?.last_sign_in_at,
               )}
+              theme={theme}
+            />
+
+            <InformationRow
+              icon="shield"
+              label="Saved sessions"
+              value={
+                `${savedCompanyCount} company ${
+                  savedCompanyCount === 1
+                    ? 'account'
+                    : 'accounts'
+                }`
+              }
+              theme={theme}
               last
             />
 
@@ -1340,72 +1656,33 @@ const ProfileScreen = () => {
 
 
           {/* ======================================== */}
-          {/* ACCOUNT MANAGEMENT */}
+          {/* LOGOUT ACTIONS */}
           {/* ======================================== */}
 
-          {renderAccountManagement()}
-
-
-          {/* ======================================== */}
-          {/* PROFILE MANAGEMENT INFORMATION */}
-          {/* ======================================== */}
-
-          <View style={styles.infoCard}>
-
-            <View
-              style={[
-                styles.infoIcon,
-                {
-                  backgroundColor:
-                    primaryColor,
-                },
-              ]}>
-
-              <Icon
-                name="info"
-                size={21}
-                color={primaryTextColor}
-              />
-
-            </View>
-
-            <View style={styles.infoContent}>
-
-              <Text style={styles.infoTitle}>
-                Profile Management
-              </Text>
-
-              <Text
-                style={styles.infoDescription}>
-
-                Company information and branding
-                are managed by the Super Admin.
-                Contact your administrator to
-                update company details.
-
-              </Text>
-
-            </View>
-
-          </View>
+          {renderLogoutActions()}
 
 
           {/* ======================================== */}
-          {/* ACCOUNT SECURITY INFORMATION */}
+          {/* SECURITY FOOTER */}
           {/* ======================================== */}
 
-          <View style={styles.securityContainer}>
+          <View style={styles.securityFooter}>
 
             <Icon
               name="shield"
-              size={15}
-              color="#64748B"
+              size={14}
+              color={theme.muted}
             />
 
-            <Text style={styles.securityText}>
+            <Text
+              style={[
+                styles.securityFooterText,
+                {
+                  color: theme.muted,
+                },
+              ]}>
 
-              Your company sessions are securely
-              stored on this device.
+              Secure company workspace
 
             </Text>
 
@@ -1445,47 +1722,27 @@ const ProfileScreen = () => {
 
 
 // ==================================================
-// REUSABLE SECTION HEADER
+// SECTION HEADING COMPONENT
 // ==================================================
 
-const SectionHeader = ({
-  icon,
+const SectionHeading = ({
   title,
-  subtitle,
-  primaryColor,
-  primaryTextColor,
+  theme,
 }) => (
 
-  <View style={styles.sectionHeader}>
+  <View style={styles.sectionHeading}>
 
-    <View
+    <Text
       style={[
-        styles.sectionIcon,
+        styles.sectionTitle,
         {
-          backgroundColor:
-            primaryColor,
+          color: theme.text,
         },
       ]}>
 
-      <Icon
-        name={icon}
-        size={20}
-        color={primaryTextColor}
-      />
+      {title}
 
-    </View>
-
-    <View style={styles.sectionHeaderContent}>
-
-      <Text style={styles.sectionTitle}>
-        {title}
-      </Text>
-
-      <Text style={styles.sectionSubtitle}>
-        {subtitle}
-      </Text>
-
-    </View>
+    </Text>
 
   </View>
 
@@ -1493,51 +1750,82 @@ const SectionHeader = ({
 
 
 // ==================================================
-// REUSABLE DETAIL ROW
+// INFORMATION ROW COMPONENT
 // ==================================================
 
-const DetailRow = ({
+const InformationRow = ({
   icon,
   label,
   value,
-  valueColor = '#0F172A',
+  theme,
   last = false,
 }) => (
 
-  <View
-    style={[
-      styles.detailRow,
-      !last && styles.detailRowBorder,
-    ]}>
+  <View>
 
-    <View style={styles.detailIcon}>
+    <View style={styles.informationRow}>
 
-      <Icon
-        name={icon}
-        size={18}
-        color="#64748B"
+      <View
+        style={[
+          styles.informationIcon,
+          {
+            backgroundColor:
+              theme.primaryLight,
+          },
+        ]}>
+
+        <Icon
+          name={icon}
+          size={18}
+          color={theme.accent}
+        />
+
+      </View>
+
+      <View style={styles.informationContent}>
+
+        <Text
+          style={[
+            styles.informationLabel,
+            {
+              color: theme.muted,
+            },
+          ]}>
+
+          {label}
+
+        </Text>
+
+        <Text
+          style={[
+            styles.informationValue,
+            {
+              color: theme.text,
+            },
+          ]}
+          selectable>
+
+          {value || 'Not available'}
+
+        </Text>
+
+      </View>
+
+    </View>
+
+    {!last && (
+
+      <View
+        style={[
+          styles.informationDivider,
+          {
+            backgroundColor:
+              theme.divider,
+          },
+        ]}
       />
 
-    </View>
-
-    <View style={styles.detailContent}>
-
-      <Text style={styles.detailLabel}>
-        {label}
-      </Text>
-
-      <Text
-        style={[
-          styles.detailValue,
-          {color: valueColor},
-        ]}
-        selectable>
-
-        {value || 'Not available'}
-
-      </Text>
-
-    </View>
+    )}
 
   </View>
 
@@ -1545,36 +1833,55 @@ const DetailRow = ({
 
 
 // ==================================================
-// REUSABLE COLOR CARD
+// COLOR ITEM COMPONENT
 // ==================================================
 
-const ColorCard = ({
+const ColorItem = ({
   title,
   color,
+  theme,
 }) => (
 
-  <View style={styles.colorCard}>
+  <View style={styles.colorItem}>
 
     <View
       style={[
         styles.colorSwatch,
         {
           backgroundColor: color,
+          borderColor: theme.border,
         },
       ]}
     />
 
-    <Text style={styles.colorLabel}>
-      {title}
-    </Text>
+    <View style={styles.colorContent}>
 
-    <Text
-      style={styles.colorValue}
-      selectable>
+      <Text
+        style={[
+          styles.colorTitle,
+          {
+            color: theme.text,
+          },
+        ]}>
 
-      {color.toUpperCase()}
+        {title}
 
-    </Text>
+      </Text>
+
+      <Text
+        style={[
+          styles.colorValue,
+          {
+            color: theme.muted,
+          },
+        ]}
+        selectable>
+
+        {color.toUpperCase()}
+
+      </Text>
+
+    </View>
 
   </View>
 
@@ -1582,93 +1889,67 @@ const ColorCard = ({
 
 
 // ==================================================
-// REUSABLE ACCOUNT ACTION ROW
+// ACTION BUTTON COMPONENT
 // ==================================================
 
-const AccountActionRow = ({
-  icon,
+const ActionButton = ({
   title,
-  subtitle,
-  color = '#2563EB',
-  iconBackground = '#EFF6FF',
+  icon,
+  backgroundColor,
+  textColor,
+  borderColor,
   onPress,
   disabled = false,
   loading = false,
-  last = false,
 }) => (
 
   <TouchableOpacity
     style={[
-      styles.accountActionRow,
-
-      !last &&
-        styles.accountActionBorder,
-
+      styles.actionButton,
+      {
+        backgroundColor,
+        borderColor,
+      },
       disabled &&
         !loading &&
         styles.disabledButton,
     ]}
-    activeOpacity={0.7}
-    disabled={disabled || loading}
+    activeOpacity={0.8}
     onPress={onPress}
+    disabled={disabled || loading}
     accessibilityRole="button"
     accessibilityLabel={title}>
-
-    <View
-      style={[
-        styles.accountActionIcon,
-        {
-          backgroundColor:
-            iconBackground,
-        },
-      ]}>
-
-      <Icon
-        name={icon}
-        size={21}
-        color={color}
-      />
-
-    </View>
-
-    <View style={styles.accountActionContent}>
-
-      <Text
-        style={[
-          styles.accountActionTitle,
-          {color},
-        ]}>
-
-        {title}
-
-      </Text>
-
-      <Text style={styles.accountActionSubtitle}>
-
-        {loading
-          ? 'Please wait...'
-          : subtitle}
-
-      </Text>
-
-    </View>
 
     {loading ? (
 
       <ActivityIndicator
         size="small"
-        color={color}
+        color={textColor}
       />
 
     ) : (
 
       <Icon
-        name="chevron-right"
-        size={20}
-        color="#94A3B8"
+        name={icon}
+        size={19}
+        color={textColor}
       />
 
     )}
+
+    <Text
+      style={[
+        styles.actionButtonText,
+        {
+          color: textColor,
+        },
+      ]}>
+
+      {loading
+        ? 'Please wait...'
+        : title}
+
+    </Text>
 
   </TouchableOpacity>
 
@@ -1682,12 +1963,20 @@ const AccountActionRow = ({
 const styles = StyleSheet.create({
 
   // ==================================================
-  // CONTAINER
+  // MAIN CONTAINER
   // ==================================================
 
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingBottom: 24,
   },
 
 
@@ -1699,7 +1988,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 12,
     paddingBottom: 20,
   },
 
@@ -1709,88 +1998,88 @@ const styles = StyleSheet.create({
 
   headerTitle: {
     fontSize: 28,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontWeight: '800',
+    letterSpacing: -0.8,
   },
 
   headerSubtitle: {
-    fontSize: 13,
-    color: '#64748B',
+    fontSize: 12,
     marginTop: 5,
+    lineHeight: 18,
   },
 
-  headerLogoutButton: {
-    width: 46,
-    height: 46,
+  refreshButton: {
+    width: 43,
+    height: 43,
     borderRadius: 13,
-    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FECACA',
-    justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 10,
-  },
-
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 30,
+    justifyContent: 'center',
+    marginLeft: 12,
   },
 
 
   // ==================================================
-  // COMPANY PROFILE CARD
+  // PROFILE CARD
   // ==================================================
 
   profileCard: {
-    borderRadius: 20,
-    padding: 26,
-    alignItems: 'center',
-    marginBottom: 22,
-  },
-
-  companyLogo: {
-    width: 90,
-    height: 90,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 22,
     overflow: 'hidden',
-    marginBottom: 16,
+    marginBottom: 25,
   },
 
-  logoImage: {
-    width: '100%',
-    height: '100%',
+
+  // ==================================================
+  // PREMIUM COVER
+  // ==================================================
+
+  profileCover: {
+    height: 116,
+    position: 'relative',
+    overflow: 'hidden',
   },
 
-  companyInitials: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: '#0F172A',
+  coverShape: {
+    position: 'absolute',
+    width: 280,
+    height: 240,
+    borderRadius: 120,
+    right: -75,
+    top: -115,
+    transform: [
+      {
+        rotate: '-20deg',
+      },
+    ],
   },
 
-  companyName: {
-    fontSize: 23,
-    fontWeight: '700',
-    textAlign: 'center',
+  coverCircle: {
+    position: 'absolute',
+    borderWidth: 1,
   },
 
-  companyCode: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginTop: 7,
-  },
-
-  roleContainer: {
+  coverTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 17,
   },
 
-  roleText: {
-    fontSize: 13,
-    fontWeight: '500',
+  workspaceLabel: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+
+  coverLabel: {
+    flexShrink: 1,
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 1.1,
     marginLeft: 6,
   },
 
@@ -1802,409 +2091,395 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
     borderRadius: 20,
-    marginTop: 16,
-  },
-
-  activeBadge: {
-    backgroundColor: '#DCFCE7',
-  },
-
-  inactiveBadge: {
-    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
 
   statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginRight: 7,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
   },
 
-  statusBadgeText: {
-    fontSize: 12,
+  statusText: {
+    fontSize: 10,
     fontWeight: '600',
   },
 
 
   // ==================================================
-  // SECTION CARDS
+  // OVERLAPPING LOGO
   // ==================================================
 
-  section: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 20,
+  logoPosition: {
+    alignItems: 'center',
+    marginTop: -43,
   },
 
-  sectionHeader: {
+  logoOuter: {
+    width: 88,
+    height: 88,
+    borderRadius: 25,
+    padding: 5,
+  },
+
+  logoInner: {
+    flex: 1,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+
+  logoImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  companyInitials: {
+    fontSize: 29,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+  },
+
+
+  // ==================================================
+  // COMPANY IDENTITY
+  // ==================================================
+
+  identityContainer: {
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 9,
+    paddingBottom: 19,
+  },
+
+  companyName: {
+    fontSize: 23,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    textAlign: 'center',
+  },
+
+  companyCode: {
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 0.6,
+    marginTop: 5,
+  },
+
+  roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    marginBottom: 4,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginTop: 11,
   },
 
-  sectionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    justifyContent: 'center',
+  roleText: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+
+  profileCardBottom: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+  },
+
+
+  // ==================================================
+  // SWITCH COMPANY BUTTON
+  // ==================================================
+
+  switchButton: {
+    minHeight: 68,
+    borderRadius: 14,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
   },
 
-  sectionHeaderContent: {
+  switchIcon: {
+    width: 39,
+    height: 39,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 11,
+  },
+
+  switchContent: {
     flex: 1,
+    marginRight: 8,
+  },
+
+  switchTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  switchSubtitle: {
+    fontSize: 11,
+    fontWeight: '400',
+    opacity: 0.85,
+    marginTop: 4,
+  },
+
+
+  // ==================================================
+  // SECTION HEADINGS
+  // ==================================================
+
+  sectionHeading: {
+    paddingHorizontal: 2,
+    marginBottom: 11,
   },
 
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
-  },
-
-  sectionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 4,
-    lineHeight: 18,
+    letterSpacing: -0.3,
   },
 
 
   // ==================================================
-  // DETAIL ROWS
+  // INFORMATION CARDS
   // ==================================================
 
-  detailRow: {
+  informationCard: {
+    borderWidth: 1,
+    borderRadius: 17,
+    paddingHorizontal: 14,
+    paddingVertical: 3,
+    marginBottom: 23,
+  },
+
+  informationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 15,
+    paddingVertical: 13,
   },
 
-  detailRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-
-  detailIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    justifyContent: 'center',
+  informationIcon: {
+    width: 39,
+    height: 39,
+    borderRadius: 11,
     alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 12,
   },
 
-  detailContent: {
+  informationContent: {
     flex: 1,
+    minWidth: 0,
   },
 
-  detailLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 5,
+  informationLabel: {
+    fontSize: 11,
+    fontWeight: '400',
+    marginBottom: 4,
   },
 
-  detailValue: {
+  informationValue: {
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 21,
   },
 
-
-  // ==================================================
-  // COMPANY BRANDING
-  // ==================================================
-
-  colorsRow: {
-    flexDirection: 'row',
-    marginTop: 16,
-    marginBottom: 20,
+  informationDivider: {
+    height: 1,
+    marginLeft: 51,
   },
 
-  colorSpacing: {
-    width: 14,
-  },
 
-  colorCard: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
+  // ==================================================
+  // BRANDING CARD
+  // ==================================================
+
+  brandingCard: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 17,
+    padding: 14,
+    marginBottom: 23,
+  },
+
+  brandingColors: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  colorItem: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
 
   colorSwatch: {
-    height: 65,
+    width: 36,
+    height: 40,
     borderRadius: 9,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 12,
+    marginRight: 8,
   },
 
-  colorLabel: {
-    fontSize: 12,
+  colorContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+
+  colorTitle: {
+    fontSize: 11,
     fontWeight: '600',
-    color: '#334155',
+    lineHeight: 16,
   },
 
   colorValue: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 6,
+    fontSize: 10,
+    fontWeight: '500',
+    marginTop: 4,
   },
 
-
-  // ==================================================
-  // THEME PREVIEW
-  // ==================================================
-
-  previewTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-    marginBottom: 12,
+  brandingVerticalDivider: {
+    width: 1,
+    height: 36,
+    marginHorizontal: 10,
   },
 
-  themePreview: {
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    overflow: 'hidden',
+  brandingDivider: {
+    height: 1,
+    marginVertical: 15,
   },
 
-  previewHeader: {
+  brandingFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
   },
 
-  previewHeaderText: {
+  brandingFooterText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 11,
+    lineHeight: 17,
     marginLeft: 8,
   },
 
-  previewBody: {
-    padding: 16,
-    backgroundColor: '#F8FAFC',
-  },
-
-  previewBodyText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 12,
-  },
-
-  previewButton: {
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-
-  previewButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
 
   // ==================================================
-  // ACCOUNT MANAGEMENT
+  // LOGOUT BUTTONS
   // ==================================================
 
-  accountActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
+  logoutContainer: {
+    marginTop: 1,
+    gap: 11,
   },
 
-  accountActionBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-
-  accountActionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-
-  accountActionContent: {
-    flex: 1,
-    marginRight: 10,
-  },
-
-  accountActionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  accountActionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    lineHeight: 18,
-    marginTop: 5,
-  },
-
-
-  // ==================================================
-  // PROFILE MANAGEMENT INFORMATION
-  // ==================================================
-
-  infoCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FFFFFF',
+  actionButton: {
+    minHeight: 53,
+    borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 24,
-  },
-
-  infoIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 13,
   },
 
-  infoContent: {
-    flex: 1,
-  },
-
-  infoTitle: {
+  actionButtonText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 6,
-  },
-
-  infoDescription: {
-    fontSize: 12,
-    color: '#64748B',
-    lineHeight: 19,
-  },
-
-
-  // ==================================================
-  // SECURITY INFORMATION
-  // ==================================================
-
-  securityContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    marginBottom: 10,
-  },
-
-  securityText: {
+    marginLeft: 9,
     flexShrink: 1,
-    fontSize: 11,
-    color: '#64748B',
-    lineHeight: 17,
-    marginLeft: 7,
+    textAlign: 'center',
   },
-
-
-  // ==================================================
-  // DISABLED BUTTON
-  // ==================================================
 
   disabledButton: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
 
 
   // ==================================================
-  // LOADING STATE
+  // SECURITY FOOTER
+  // ==================================================
+
+  securityFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 23,
+    paddingBottom: 8,
+  },
+
+  securityFooterText: {
+    fontSize: 11,
+    fontWeight: '400',
+    marginLeft: 6,
+  },
+
+
+  // ==================================================
+  // LOADING AND ERROR STATES
   // ==================================================
 
   centerContainer: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 30,
   },
 
-  loadingText: {
-    fontSize: 14,
-    color: '#64748B',
-    marginTop: 14,
+  stateIcon: {
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 19,
   },
 
+  stateTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
 
-  // ==================================================
-  // ERROR STATE
-  // ==================================================
+  stateDescription: {
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 8,
+    textAlign: 'center',
+  },
 
   errorScrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingHorizontal: 18,
+    paddingBottom: 24,
   },
 
   errorContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 15,
     paddingVertical: 35,
-    marginBottom: 20,
-  },
-
-  errorIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
-    backgroundColor: '#FEE2E2',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-    textAlign: 'center',
-  },
-
-  errorDescription: {
-    fontSize: 13,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 8,
+    paddingHorizontal: 15,
+    marginBottom: 15,
   },
 
   retryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    justifyContent: 'center',
     borderRadius: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
     marginTop: 20,
   },
 
   retryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
     marginLeft: 8,
   },
 
