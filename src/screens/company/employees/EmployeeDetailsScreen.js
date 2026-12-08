@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   StatusBar,
+  Alert
 } from 'react-native';
 
 import Icon from 'react-native-vector-icons/Feather';
@@ -21,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFocusEffect } from '@react-navigation/native';
 
-import { getEmployeeById } from '../../../services/employeeService';
+import { getEmployeeById, deleteEmployee } from '../../../services/employeeService';
 
 // ==================================================
 // EMPLOYEE DETAILS SCREEN
@@ -31,6 +32,8 @@ const EmployeeDetailsScreen = ({ navigation, route }) => {
   const employeeId = route.params?.employeeId;
 
   const [employee, setEmployee] = useState(null);
+
+  const [deleting, setDeleting] = useState(false);
 
   const [loading, setLoading] = useState(true);
 
@@ -88,6 +91,68 @@ const EmployeeDetailsScreen = ({ navigation, route }) => {
     navigation.navigate('EditEmployee', {
       employeeId: employee.id,
     });
+  };
+
+  // ==================================================
+  // DELETE EMPLOYEE
+  // ==================================================
+
+  const performDeleteEmployee = async () => {
+    if (deleting || !employee) return;
+
+    setDeleting(true);
+
+    try {
+      await deleteEmployee(employee.id);
+
+      Alert.alert(
+        'Success',
+        'Employee deleted successfully.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.goBack(),
+          },
+        ],
+        {
+          cancelable: false,
+        },
+      );
+    } catch (error) {
+      Alert.alert(
+        'Delete Failed',
+        error.message || 'Unable to delete employee',
+      );
+
+      setDeleting(false);
+    }
+  };
+
+  // ==================================================
+  // CONFIRM DELETE EMPLOYEE
+  // ==================================================
+
+  const handleDeleteEmployee = () => {
+    if (deleting || !employee) return;
+
+    Alert.alert(
+      'Delete Employee',
+      `Are you sure you want to delete ${employee.employee_name}?\n\nThis will permanently delete the employee and their login account. This action cannot be undone.`,
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: performDeleteEmployee,
+        },
+      ],
+      {
+        cancelable: true,
+      },
+    );
   };
 
   // ==================================================
@@ -454,22 +519,46 @@ const EmployeeDetailsScreen = ({ navigation, route }) => {
             </Text>
           </TouchableOpacity>
 
-          {/* DELETE EMPLOYEE - IMPLEMENT LATER */}
+          {/* DELETE EMPLOYEE */}
 
           <TouchableOpacity
-            style={styles.deleteButton}
-            disabled
+            style={[
+              styles.deleteButton,
+              deleting && styles.disabledButton,
+            ]}
+            onPress={handleDeleteEmployee}
+            disabled={deleting}
+            activeOpacity={0.8}
           >
-            <Icon
-              name="trash-2"
-              size={19}
-              color="#94A3B8"
-            />
+            {deleting ? (
+              <>
+                <ActivityIndicator
+                  size="small"
+                  color="#DC2626"
+                />
 
-            <Text style={styles.deleteButtonText}>
-              Delete Employee
-            </Text>
+                <Text style={styles.deleteButtonText}>
+                  Deleting Employee...
+                </Text>
+              </>
+            ) : (
+              <>
+                <Icon
+                  name="trash-2"
+                  size={19}
+                  color="#DC2626"
+                />
+
+                <Text style={styles.deleteButtonText}>
+                  Delete Employee
+                </Text>
+              </>
+            )}
           </TouchableOpacity>
+
+          <Text style={styles.deleteHint}>
+            Permanently delete this employee and their login account.
+          </Text>
 
           <Text style={styles.comingSoonText}>
             Employee deletion will be available later.
