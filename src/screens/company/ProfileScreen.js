@@ -283,7 +283,7 @@ const ProfileScreen = () => {
           style: 'cancel',
         },
         {
-          text: 'Logout',
+          text: 'switch',
           style: 'destructive',
           onPress: performLogout,
         },
